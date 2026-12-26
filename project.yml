@@ -1,15 +1,11 @@
-name: ZERO_DEPLOY
+name: ZEROStudio
 options:
   bundleIdPrefix: com.zero
   deploymentTarget:
     iOS: "16.0"
-  xcodeVersion: "15.0"
-
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "1.6"
-    CURRENT_PROJECT_VERSION: "9"
     IPHONEOS_DEPLOYMENT_TARGET: "16.0"
     TARGETED_DEVICE_FAMILY: "1"
     CODE_SIGNING_ALLOWED: "NO"
@@ -21,44 +17,33 @@ settings:
     SWIFT_OPTIMIZATION_LEVEL: "-Onone"
     GCC_OPTIMIZATION_LEVEL: "0"
     DEBUG_INFORMATION_FORMAT: dwarf
-
+    MARKETING_VERSION: "4.4.5"
+    CURRENT_PROJECT_VERSION: "73"
 targets:
-  ZERO_DEPLOY:
+  ZEROStudio:
     type: application
     platform: iOS
     deploymentTarget: "16.0"
     sources:
-      - path: ZERODeploy
+      - path: ZEROStudio
         excludes:
-          - "Resources/Info.plist"
+          - Resources/Info.plist
     info:
-      path: ZERODeploy/Resources/Info.plist
+      path: ZEROStudio/Resources/Info.plist
       properties:
-        CFBundleDisplayName: "ZERO DEPLOY"
-        CFBundleShortVersionString: "1.6"
-        CFBundleVersion: "9"
-        LSRequiresIPhoneOS: true
-        UIFileSharingEnabled: true
-        LSSupportsOpeningDocumentsInPlace: false
-        CFBundleDocumentTypes:
-          - CFBundleTypeName: "ZIP Archive"
-            LSHandlerRank: "Alternate"
-            LSItemContentTypes:
-              - "public.zip-archive"
-              - "com.pkware.zip-archive"
-              - "public.archive"
-        UIStatusBarStyle: UIStatusBarStyleLightContent
+        CFBundleDisplayName: ZERO STUDIO
+        CFBundleShortVersionString: "4.4.5"
+        CFBundleVersion: "73"
         UIUserInterfaceStyle: Dark
-        UILaunchScreen: {}
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
+        UILaunchScreen: {}
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.zero.deploy
-        PRODUCT_NAME: ZERO_DEPLOY
-        GENERATE_INFOPLIST_FILE: "NO"
+        PRODUCT_BUNDLE_IDENTIFIER: com.zero.studio
+        PRODUCT_NAME: ZEROStudio
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: "NO"
+        INFOPLIST_FILE: ZEROStudio/Resources/Info.plist
         SWIFT_COMPILATION_MODE: singlefile
         SWIFT_OPTIMIZATION_LEVEL: "-Onone"
-        GCC_OPTIMIZATION_LEVEL: "0"
-        DEBUG_INFORMATION_FORMAT: dwarf

@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct ZERODeployApp: App {
+struct ZEROStudioApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView()
