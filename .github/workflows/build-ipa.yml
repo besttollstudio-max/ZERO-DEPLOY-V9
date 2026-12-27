@@ -1,4 +1,4 @@
-name: Build ZERO ADMIN Unsigned IPA
+name: Build Unsigned IPA
 
 on:
   push:
@@ -12,54 +12,40 @@ concurrency:
 jobs:
   build-ipa:
     runs-on: macos-26
-    timeout-minutes: 15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install XcodeGen (Fast)
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: "1"
-          HOMEBREW_NO_INSTALL_CLEANUP: "1"
-        run: command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
+      - name: Install XcodeGen
+        run: command -v xcodegen >/dev/null 2>&1 || HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install xcodegen
 
-      - name: Generate Xcode project
+      - name: Generate Xcode Project
         run: xcodegen generate
 
-      - name: Build unsigned Release app (ARM64 · Fast Parallel)
+      - name: Build Unsigned ARM64 App
         run: |
           xcodebuild \
-            -project ZEROAdmin.xcodeproj \
-            -scheme ZEROAdmin \
+            -project MobiArmy3.xcodeproj \
+            -scheme MobiArmy3 \
             -configuration Release \
             -sdk iphoneos \
             -arch arm64 \
-            -jobs "$(sysctl -n hw.ncpu)" \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             DEVELOPMENT_TEAM="" \
-            ENABLE_BITCODE=NO \
-            SWIFT_COMPILATION_MODE=singlefile \
-            SWIFT_OPTIMIZATION_LEVEL=-Onone \
-            GCC_OPTIMIZATION_LEVEL=0 \
-            DEBUG_INFORMATION_FORMAT=dwarf \
-            build
+            clean build
 
-      - name: Package unsigned ZEROAdmin.ipa (Fast)
+      - name: Package Unsigned IPA
         run: |
-          APP_PATH="build/Build/Products/Release-iphoneos/ZEROAdmin.app"
-          test -d "$APP_PATH"
-          rm -rf Payload ZEROAdmin.ipa
           mkdir -p Payload
-          cp -R "$APP_PATH" Payload/ZEROAdmin.app
-          zip -qry ZEROAdmin.ipa Payload
-          ls -lh ZEROAdmin.ipa
+          cp -r build/Build/Products/Release-iphoneos/MobiArmy3.app Payload/MobiArmy3.app
+          zip -r -y MobiArmy3.ipa Payload
+          ls -lh MobiArmy3.ipa
 
-      - name: Upload ZEROAdmin.ipa artifact
+      - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ZEROAdmin-unsigned-ipa
-          path: ZEROAdmin.ipa
-          retention-days: 14
+          name: MobiArmy3-IPA
+          path: MobiArmy3.ipa

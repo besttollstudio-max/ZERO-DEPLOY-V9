@@ -1,45 +1,45 @@
-name: ZEROAdmin
+name: MobiArmy3
 options:
-  bundleIdPrefix: com.zero
+  bundleIdPrefix: com.besttollstudio
   deploymentTarget:
     iOS: "16.0"
   xcodeVersion: "15.0"
 
 settings:
   base:
+    SWIFT_COMPILATION_MODE: singlefile
+    SWIFT_OPTIMIZATION_LEVEL: "-Onone"
+    GCC_OPTIMIZATION_LEVEL: "0"
+    DEBUG_INFORMATION_FORMAT: dwarf
     SWIFT_VERSION: "5.0"
-    IPHONEOS_DEPLOYMENT_TARGET: "16.0"
     TARGETED_DEVICE_FAMILY: "1"
     CODE_SIGNING_ALLOWED: "NO"
     CODE_SIGNING_REQUIRED: "NO"
     CODE_SIGN_IDENTITY: ""
     DEVELOPMENT_TEAM: ""
     ENABLE_BITCODE: "NO"
-    MARKETING_VERSION: "1.3.1"
-    CURRENT_PROJECT_VERSION: "9"
-    SWIFT_COMPILATION_MODE: singlefile
-    SWIFT_OPTIMIZATION_LEVEL: "-Onone"
-    GCC_OPTIMIZATION_LEVEL: "0"
-    DEBUG_INFORMATION_FORMAT: dwarf
+    IPHONEOS_DEPLOYMENT_TARGET: "16.0"
 
 targets:
-  ZEROAdmin:
+  MobiArmy3:
     type: application
     platform: iOS
     deploymentTarget: "16.0"
     sources:
-      - path: ZEROAdmin
-        excludes:
-          - Resources/Info.plist
+      - path: MobiArmy3/Sources
+      - path: MobiArmy3/Resources/Assets.xcassets
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.zero.admin
-        PRODUCT_NAME: ZEROAdmin
-        INFOPLIST_FILE: ZEROAdmin/Resources/Info.plist
+        PRODUCT_NAME: MobiArmy3
+        PRODUCT_BUNDLE_IDENTIFIER: com.besttollstudio.mobiarmy3
+        INFOPLIST_FILE: MobiArmy3/Resources/Info.plist
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        GENERATE_INFOPLIST_FILE: "NO"
-        SUPPORTS_MACCATALYST: "NO"
-        SWIFT_COMPILATION_MODE: singlefile
-        SWIFT_OPTIMIZATION_LEVEL: "-Onone"
-        GCC_OPTIMIZATION_LEVEL: "0"
-        DEBUG_INFORMATION_FORMAT: dwarf
+        MARKETING_VERSION: "2.0.0"
+        CURRENT_PROJECT_VERSION: "2"
+        CODE_SIGNING_ALLOWED: "NO"
+        CODE_SIGNING_REQUIRED: "NO"
+        CODE_SIGN_IDENTITY: ""
+        DEVELOPMENT_TEAM: ""
+        ENABLE_BITCODE: "NO"
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
