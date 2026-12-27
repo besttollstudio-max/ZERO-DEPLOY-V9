@@ -1,7 +1,7 @@
 import SwiftUI
 
-// MARK: - 1. Khung Giáp Vát Góc 45° (Chamfered Armor Plate Shape — Thuần Vector SwiftUI)
-/// Chú ý: Shape (không phải InsettableShape) — luôn dùng `.stroke(...)`, không dùng `.strokeBorder(...)`.
+// MARK: - 1. Khung Giáp Vát Góc 45° (Chamfered Armor Plate — Pure Vector SwiftUI)
+/// Luôn dùng `.stroke(...)`, tuyệt đối không dùng `.strokeBorder(...)`.
 struct ZeroChamferedShape: Shape {
     var tl: CGFloat = 10
     var tr: CGFloat = 10
@@ -23,9 +23,7 @@ struct ZeroChamferedShape: Shape {
     }
 
     func path(in rect: CGRect) -> Path {
-        let w = rect.width
-        let h = rect.height
-        let minSide = min(w, h) * 0.45
+        let minSide = min(rect.width, rect.height) * 0.45
         let cTL = min(tl, minSide)
         let cTR = min(tr, minSide)
         let cBR = min(br, minSide)
@@ -45,55 +43,130 @@ struct ZeroChamferedShape: Shape {
     }
 }
 
-/// Dải tiêu đề liền khối nằm trên đỉnh khung giáp (có vát chéo 45° + vạch sọc cảnh báo bên phải)
+/// Viền giáp vát góc CNC KHÔNG dùng Gaussian blur (0% lag GPU, sắc như thép!)
+struct ZeroArmorRimOverlay: View {
+    let primary: Color
+    var secondary: Color? = nil
+    var cut: CGFloat = 10
+    var lineWidth: CGFloat = 1.4
+    var showInnerBevel: Bool = true
+    var showSidePillars: Bool = false
+    var pillarColor: Color = ZeroTheme.red
+    var showNotchBars: Bool = false
+
+    var body: some View {
+        let sec = secondary ?? primary
+        let outer = ZeroChamferedShape(cut: cut)
+
+        ZStack {
+            // Viền phát sáng mềm không dùng blur (1 nét bán trong suốt rộng hơn 2.5pt)
+            outer
+                .stroke(
+                    LinearGradient(
+                        colors: [primary.opacity(0.24), sec.opacity(0.20)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: lineWidth + 2.4
+                )
+
+            // Đường viền giáp chính sắc nét
+            outer
+                .stroke(
+                    LinearGradient(
+                        colors: [primary, sec],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: lineWidth
+                )
+
+            // Rãnh CNC mảnh bên trong
+            if showInnerBevel {
+                ZeroChamferedShape(cut: max(4, cut - 3))
+                    .stroke(primary.opacity(0.22), lineWidth: 0.65)
+                    .padding(3.0)
+            }
+
+            // Trụ đỏ rực hai bên mép trong (đặc trưng khối [01] Killswitch & Status)
+            if showSidePillars {
+                HStack {
+                    Rectangle()
+                        .fill(pillarColor)
+                        .frame(width: 2.2)
+                        .padding(.vertical, cut + 6)
+                    Spacer()
+                    Rectangle()
+                        .fill(pillarColor.opacity(0.65))
+                        .frame(width: 1.4)
+                        .padding(.vertical, cut + 8)
+                }
+                .padding(.horizontal, 1.2)
+            }
+
+            // Vạch nhấn kim loại tại đỉnh & đáy
+            if showNotchBars {
+                VStack {
+                    Rectangle()
+                        .fill(primary)
+                        .frame(width: 48, height: 1.8)
+                    Spacer()
+                    Rectangle()
+                        .fill(sec)
+                        .frame(width: 40, height: 1.8)
+                }
+            }
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+/// Dải tiêu đề liền khối trên đỉnh từng khối giáp (có vạch sọc cảnh báo bên phải)
 struct ZeroArmorHeaderBar: View {
     let icon: String
     let title: String
     let accent: Color
+    var headerBg: Color? = nil
     var rightBadge: String? = nil
     var showHazardTicks: Bool = false
     var hazardFullWidth: Bool = false
-    var tintOpacity: Double = 0.22
+    var hazardColor: Color? = nil
     var barHeight: CGFloat = 23
 
     var body: some View {
+        let bgCol = headerBg ?? accent.opacity(0.18)
+        let hzCol = hazardColor ?? accent
+
         ZStack {
             Rectangle()
                 .fill(
                     LinearGradient(
-                        colors: [
-                            accent.opacity(tintOpacity),
-                            accent.opacity(tintOpacity * 0.35)
-                        ],
+                        colors: [bgCol, bgCol.opacity(0.45)],
                         startPoint: .leading,
                         endPoint: .trailing
                     )
                 )
 
             if hazardFullWidth {
-                GeometryReader { geo in
-                    Canvas(opaque: false, rendersAsynchronously: true) { context, size in
-                        let startX = size.width * 0.48
-                        var x = startX
-                        let step: CGFloat = 11
-                        let stripeW: CGFloat = 5.0
-                        while x < size.width + 12 {
-                            var s = Path()
-                            s.move(to: CGPoint(x: x, y: size.height))
-                            s.addLine(to: CGPoint(x: x + 9, y: 0))
-                            s.addLine(to: CGPoint(x: x + 9 + stripeW, y: 0))
-                            s.addLine(to: CGPoint(x: x + stripeW, y: size.height))
-                            s.closeSubpath()
-                            context.fill(s, with: .color(accent.opacity(0.45)))
-                            x += step
-                        }
+                Canvas(opaque: false, rendersAsynchronously: false) { context, size in
+                    var x = size.width * 0.50
+                    let step: CGFloat = 11.5
+                    let stripeW: CGFloat = 5.4
+                    while x < size.width + 14 {
+                        var s = Path()
+                        s.move(to: CGPoint(x: x, y: size.height))
+                        s.addLine(to: CGPoint(x: x + 9, y: 0))
+                        s.addLine(to: CGPoint(x: x + 9 + stripeW, y: 0))
+                        s.addLine(to: CGPoint(x: x + stripeW, y: size.height))
+                        s.closeSubpath()
+                        context.fill(s, with: .color(hzCol.opacity(0.82)))
+                        x += step
                     }
-                    .frame(width: geo.size.width, height: geo.size.height)
                 }
             } else if showHazardTicks {
                 HStack {
                     Spacer()
-                    Canvas(opaque: false, rendersAsynchronously: true) { context, size in
+                    Canvas(opaque: false, rendersAsynchronously: false) { context, size in
                         var x: CGFloat = 0
                         let step: CGFloat = 7.5
                         let stripeW: CGFloat = 3.2
@@ -104,24 +177,23 @@ struct ZeroArmorHeaderBar: View {
                             s.addLine(to: CGPoint(x: x + 7 + stripeW, y: 0))
                             s.addLine(to: CGPoint(x: x + stripeW, y: size.height))
                             s.closeSubpath()
-                            context.fill(s, with: .color(accent.opacity(0.38)))
+                            context.fill(s, with: .color(hzCol.opacity(0.42)))
                             x += step
                         }
                     }
                     .frame(width: 44, height: barHeight)
-                    .padding(.trailing, rightBadge == nil ? 8 : 54)
+                    .padding(.trailing, rightBadge == nil ? 8 : 52)
                 }
             }
 
             HStack(spacing: 5) {
                 Image(systemName: icon)
-                    .font(.system(size: 9.8, weight: .heavy))
+                    .font(.system(size: 10.2, weight: .bold))
                     .foregroundColor(accent)
-                    .shadow(color: accent.opacity(0.75), radius: 3)
 
                 Text(title)
-                    .font(.system(size: 9.4, weight: .heavy, design: .monospaced))
-                    .tracking(0.45)
+                    .font(.system(size: 9.8, weight: .heavy, design: .monospaced))
+                    .tracking(0.4)
                     .foregroundColor(accent)
                     .lineLimit(1)
                     .minimumScaleFactor(0.70)
@@ -130,15 +202,13 @@ struct ZeroArmorHeaderBar: View {
 
                 if let badge = rightBadge {
                     Text(badge)
-                        .font(.system(size: 8.4, weight: .heavy, design: .monospaced))
+                        .font(.system(size: 8.2, weight: .heavy, design: .monospaced))
                         .foregroundColor(ZeroTheme.textWhite)
-                        .padding(.horizontal, 6)
+                        .padding(.horizontal, 5.5)
                         .padding(.vertical, 1.5)
                         .background(accent.opacity(0.28))
-                        .clipShape(ZeroChamferedShape(cut: 3))
                         .overlay(
-                            ZeroChamferedShape(cut: 3)
-                                .stroke(accent.opacity(0.82), lineWidth: 0.8)
+                            Rectangle().stroke(accent.opacity(0.85), lineWidth: 0.8)
                         )
                 }
             }
@@ -147,161 +217,30 @@ struct ZeroArmorHeaderBar: View {
         .frame(height: barHeight)
         .overlay(
             Rectangle()
-                .fill(accent.opacity(0.55))
-                .frame(height: 0.9),
+                .fill(accent.opacity(0.42))
+                .frame(height: 0.8),
             alignment: .bottom
         )
     }
 }
 
-/// Viền giáp vát đôi phát sáng Neon (Double Bevel Chamfered Armor Rim — không dùng RoundedRectangle!)
-struct ZeroArmorRimOverlay: View {
-    let primary: Color
-    var secondary: Color? = nil
-    var cut: CGFloat = 10
-    var lineWidth: CGFloat = 1.4
-    var showLeftPillar: Bool = false
-    var pillarColor: Color? = nil
-    var glowStrength: Double = 0.42
-    var showCornerTicks: Bool = true
-
-    var body: some View {
-        let sec = secondary ?? primary
-        let shape = ZeroChamferedShape(cut: cut)
-
-        ZStack {
-            // Quầng viền Neon ngoài (glow halo)
-            shape
-                .stroke(
-                    LinearGradient(
-                        colors: [primary.opacity(glowStrength), sec.opacity(glowStrength)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ),
-                    lineWidth: lineWidth + 2.6
-                )
-                .blur(radius: 2.2)
-
-            // Đường viền giáp chính sắc nét
-            shape
-                .stroke(
-                    LinearGradient(
-                        colors: [primary.opacity(0.95), sec.opacity(0.82)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ),
-                    lineWidth: lineWidth
-                )
-
-            // Đường rãnh mảnh phía trong tạo độ dày CNC titanium
-            ZeroChamferedShape(cut: max(5, cut - 3))
-                .stroke(primary.opacity(0.26), lineWidth: 0.7)
-                .padding(3.2)
-
-            // Thanh trụ năng lượng đứng bên mép trái (giống phim quân sự)
-            if showLeftPillar {
-                HStack {
-                    Rectangle()
-                        .fill(pillarColor ?? sec)
-                        .frame(width: 2.8)
-                        .padding(.vertical, cut + 4)
-                        .shadow(color: (pillarColor ?? sec).opacity(0.85), radius: 4)
-                    Spacer()
-                }
-            }
-
-            // Vạch khía kim loại tại đỉnh & đáy khung
-            if showCornerTicks {
-                VStack {
-                    HStack(spacing: 3) {
-                        Capsule().fill(primary.opacity(0.9)).frame(width: 28, height: 1.8)
-                        Capsule().fill(sec.opacity(0.75)).frame(width: 8, height: 1.8)
-                    }
-                    .shadow(color: primary.opacity(0.85), radius: 3)
-                    Spacer()
-                    HStack(spacing: 3) {
-                        Capsule().fill(sec.opacity(0.75)).frame(width: 10, height: 1.6)
-                        Capsule().fill(primary.opacity(0.85)).frame(width: 34, height: 1.6)
-                    }
-                    .shadow(color: sec.opacity(0.75), radius: 3)
-                }
-                .padding(.vertical, -0.5)
-            }
-        }
-        .allowsHitTesting(false)
-    }
-}
-
-// MARK: - 2. Dải Băng Cảnh Báo Sọc Chéo & Banner Phân Khu Công Nghiệp
-struct ZeroHazardStripeBar: View {
-    var height: CGFloat = 7
-    var speed: Double = 28.0
-    var stripeColor: Color = ZeroTheme.hazardYellow
-    var trackColor: Color = Color(red: 10/255, green: 12/255, blue: 16/255)
-    var isAnimated: Bool = true
-
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 60.0)) { timeline in
-            let shift = isAnimated
-                ? (timeline.date.timeIntervalSinceReferenceDate * speed).truncatingRemainder(dividingBy: 20.0)
-                : 0.0
-
-            Canvas(opaque: true, rendersAsynchronously: true) { context, size in
-                context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(trackColor))
-
-                let period: CGFloat = 20.0
-                let stripeW: CGFloat = 9.5
-                let slant: CGFloat = size.height * 1.15
-                var x = -period * 2 + CGFloat(shift)
-
-                while x < size.width + period * 2 {
-                    var p = Path()
-                    p.move(to: CGPoint(x: x, y: size.height))
-                    p.addLine(to: CGPoint(x: x + slant, y: 0))
-                    p.addLine(to: CGPoint(x: x + slant + stripeW, y: 0))
-                    p.addLine(to: CGPoint(x: x + stripeW, y: size.height))
-                    p.closeSubpath()
-                    context.fill(p, with: .color(stripeColor))
-                    x += period
-                }
-            }
-        }
-        .frame(height: height)
-        .clipped()
-    }
-}
-
-/// Dải băng công nghiệp toàn chiều rộng: sọc chéo 2 đầu + mũi tên cảnh báo ▼▼▼ + nút đồng bộ gọn
+/// Dải băng công nghiệp toàn chiều rộng: sọc hazard vàng/đen 2 đầu + ▼▼▼ TEXT ▼▼▼ (0% CPU!)
 struct ZeroHazardChevronBanner: View {
     let text: String
-    let primary: Color
-    let secondary: Color
-    var height: CGFloat = 22
-    var showSyncButton: Bool = false
+    var primary: Color = ZeroTheme.hazardYellow
+    var height: CGFloat = 21
     var isSyncing: Bool = false
-    var onSync: (() -> Void)? = nil
 
     var body: some View {
         ZStack {
             Rectangle()
-                .fill(
-                    LinearGradient(
-                        colors: [
-                            ZeroTheme.bgArmorDeep,
-                            primary.opacity(0.14),
-                            ZeroTheme.bgArmorDeep
-                        ],
-                        startPoint: .leading,
-                        endPoint: .trailing
-                    )
-                )
+                .fill(Color(red: 22/255, green: 19/255, blue: 12/255))
 
-            // Sọc hazard chéo flanking 2 mép trái/phải
-            Canvas(opaque: false, rendersAsynchronously: true) { context, size in
-                let flankW: CGFloat = 38
-                let step: CGFloat = 9.5
-                let stripeW: CGFloat = 4.6
-                // Left flank
+            // Sọc hazard tĩnh 2 đầu (vẽ 1 lần, 0% CPU)
+            Canvas(opaque: false, rendersAsynchronously: false) { context, size in
+                let flankW: CGFloat = 34
+                let step: CGFloat = 10.0
+                let stripeW: CGFloat = 4.8
                 var x: CGFloat = -10
                 while x < flankW {
                     var p = Path()
@@ -313,7 +252,6 @@ struct ZeroHazardChevronBanner: View {
                     context.fill(p, with: .color(primary.opacity(0.75)))
                     x += step
                 }
-                // Right flank
                 var rx = size.width - flankW
                 while rx < size.width + 10 {
                     var p = Path()
@@ -328,76 +266,94 @@ struct ZeroHazardChevronBanner: View {
             }
 
             HStack(spacing: 4) {
-                if !showSyncButton {
-                    Spacer(minLength: 40)
-                } else {
-                    Spacer().frame(width: 40)
-                }
-
                 Text("▾▾▾")
                     .font(.system(size: 8.5, weight: .black, design: .monospaced))
                     .foregroundColor(primary)
-
                 Text(text)
                     .font(.system(size: 8.8, weight: .heavy, design: .monospaced))
                     .tracking(0.5)
                     .foregroundColor(primary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.68)
-
                 Text("▾▾▾")
                     .font(.system(size: 8.5, weight: .black, design: .monospaced))
                     .foregroundColor(primary)
 
-                Spacer(minLength: 2)
-
-                if showSyncButton, let syncAction = onSync {
-                    Button(action: syncAction) {
-                        Image(systemName: "arrow.clockwise")
-                            .font(.system(size: 9.5, weight: .heavy))
-                            .foregroundColor(ZeroTheme.textWhite)
-                            .rotationEffect(.degrees(isSyncing ? 360 : 0))
-                            .animation(
-                                isSyncing
-                                    ? .linear(duration: 0.7).repeatForever(autoreverses: false)
-                                    : .default,
-                                value: isSyncing
-                            )
-                            .frame(width: 22, height: 18)
-                            .background(ZeroTheme.bgArmorDeep.opacity(0.92))
-                            .clipShape(ZeroChamferedShape(cut: 3))
-                            .overlay(
-                                ZeroChamferedShape(cut: 3)
-                                    .stroke(primary.opacity(0.9), lineWidth: 0.9)
-                            )
-                    }
-                    .buttonStyle(.plain)
-                    .padding(.trailing, 4)
-                } else {
-                    Spacer().frame(width: 40)
+                if isSyncing {
+                    ProgressView()
+                        .progressViewStyle(CircularProgressViewStyle(tint: primary))
+                        .scaleEffect(0.55)
+                        .frame(width: 12, height: 12)
                 }
             }
+            .padding(.horizontal, 38)
         }
         .frame(height: height)
         .overlay(
-            Rectangle().fill(primary.opacity(0.65)).frame(height: 0.8),
+            Rectangle().fill(primary.opacity(0.55)).frame(height: 0.75),
             alignment: .top
         )
         .overlay(
-            Rectangle().fill(secondary.opacity(0.45)).frame(height: 0.8),
+            Rectangle().fill(primary.opacity(0.35)).frame(height: 0.75),
             alignment: .bottom
         )
         .clipped()
     }
 }
 
-/// Ngàm góc chữ L sắc nét (giữ tương thích cho các khối HUD con & Killswitch)
+/// Dải băng cảnh báo sọc chéo chạy mượt bằng CoreAnimation GPU (0% CPU!)
+struct ZeroHazardStripeBar: View {
+    var height: CGFloat = 7
+    var speed: Double = 28.0
+    var stripeColor: Color = ZeroTheme.hazardYellow
+    var trackColor: Color = Color(red: 10/255, green: 12/255, blue: 16/255)
+    var isAnimated: Bool = true
+
+    @State private var shift: CGFloat = 0
+
+    var body: some View {
+        GeometryReader { geo in
+            let period: CGFloat = 20.0
+            let drawW = geo.size.width + period * 3
+
+            Canvas(opaque: true, rendersAsynchronously: false) { context, size in
+                context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(trackColor))
+                let stripeW: CGFloat = 9.5
+                let slant: CGFloat = size.height * 1.15
+                var x: CGFloat = -period
+                while x < size.width + period {
+                    var p = Path()
+                    p.move(to: CGPoint(x: x, y: size.height))
+                    p.addLine(to: CGPoint(x: x + slant, y: 0))
+                    p.addLine(to: CGPoint(x: x + slant + stripeW, y: 0))
+                    p.addLine(to: CGPoint(x: x + stripeW, y: size.height))
+                    p.closeSubpath()
+                    context.fill(p, with: .color(stripeColor))
+                    x += period
+                }
+            }
+            .frame(width: drawW, height: height)
+            .offset(x: -period + shift)
+            .onAppear {
+                guard isAnimated, speed > 0 else { return }
+                let dur = max(0.35, 20.0 / speed)
+                withAnimation(.linear(duration: dur).repeatForever(autoreverses: false)) {
+                    shift = period
+                }
+            }
+        }
+        .frame(height: height)
+        .clipped()
+    }
+}
+
+/// Ngàm góc chữ L sắc nét
 struct ZeroHUDCornerBrackets: View {
     let color: Color
     var secondaryColor: Color? = nil
     var length: CGFloat = 10
-    var lineWidth: CGFloat = 1.6
-    var inset: CGFloat = 5
+    var lineWidth: CGFloat = 1.4
+    var inset: CGFloat = 4
 
     var body: some View {
         GeometryReader { geo in
@@ -436,691 +392,451 @@ struct ZeroHUDCornerBrackets: View {
     }
 }
 
-// MARK: - 3. Radar Lớn Phosphor Sweep (84pt) & Neural Constellation
+// MARK: - 2. Radar Quân Sự Vàng Xoay Bằng GPU (0% CPU, 60/120fps)
 struct ZeroBigRadarBayView: View {
     let accent: Color
     let secondary: Color
     var size: CGFloat = 78
-    var speed: Double = 72.0
+
+    @State private var rotating: Bool = false
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 60.0)) { timeline in
-            let t = timeline.date.timeIntervalSinceReferenceDate
-            let angle = (t * speed).truncatingRemainder(dividingBy: 360.0)
-            let blipPulse = 0.55 + 0.45 * sin(t * 5.0)
+        ZStack {
+            // Đĩa radar tĩnh vẽ đúng 1 lần (72 vạch chia độ + 4 vòng đồng tâm + tâm ngắm + 3 mục tiêu)
+            Canvas(opaque: false, rendersAsynchronously: false) { context, cSize in
+                let center = CGPoint(x: cSize.width * 0.5, y: cSize.height * 0.5)
+                let outerR = min(cSize.width, cSize.height) * 0.47
 
-            ZStack {
-                // Soft background bloom
-                Circle()
-                    .fill(
-                        RadialGradient(
-                            colors: [
-                                accent.opacity(0.24),
-                                accent.opacity(0.05),
-                                Color.black.opacity(0.72)
-                            ],
-                            center: .center,
-                            startRadius: 2,
-                            endRadius: size * 0.50
-                        )
+                // Nền tối bên trong mặt radar
+                context.fill(
+                    Path(ellipseIn: CGRect(x: center.x - outerR, y: center.y - outerR, width: outerR * 2, height: outerR * 2)),
+                    with: .radialGradient(
+                        Gradient(colors: [accent.opacity(0.18), Color.black.opacity(0.85)]),
+                        center: center,
+                        startRadius: 2,
+                        endRadius: outerR
                     )
+                )
 
-                // Phosphor angular gradient sweep cone
+                let rings: [(CGFloat, CGFloat, Double)] = [
+                    (1.00, 1.30, 0.90),
+                    (0.76, 0.75, 0.44),
+                    (0.52, 0.75, 0.36),
+                    (0.27, 0.75, 0.30)
+                ]
+                for (mult, lw, op) in rings {
+                    let r = outerR * mult
+                    context.stroke(
+                        Path(ellipseIn: CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2)),
+                        with: .color(accent.opacity(op)),
+                        lineWidth: lw
+                    )
+                }
+
+                // Trục ngang/dọc & chéo 45°
+                var grid = Path()
+                grid.move(to: CGPoint(x: center.x - outerR, y: center.y))
+                grid.addLine(to: CGPoint(x: center.x + outerR, y: center.y))
+                grid.move(to: CGPoint(x: center.x, y: center.y - outerR))
+                grid.addLine(to: CGPoint(x: center.x, y: center.y + outerR))
+                let d = outerR * 0.707
+                grid.move(to: CGPoint(x: center.x - d, y: center.y - d))
+                grid.addLine(to: CGPoint(x: center.x + d, y: center.y + d))
+                grid.move(to: CGPoint(x: center.x + d, y: center.y - d))
+                grid.addLine(to: CGPoint(x: center.x - d, y: center.y + d))
+                context.stroke(grid, with: .color(accent.opacity(0.24)), lineWidth: 0.65)
+
+                // 72 vạch chia độ quanh vành ngoài
+                var ticks = Path()
+                for deg in stride(from: 0, to: 360, by: 5) {
+                    let rad = Double(deg) * .pi / 180.0
+                    let major = (deg % 30 == 0)
+                    let rIn = outerR * (major ? 0.84 : 0.91)
+                    ticks.move(to: CGPoint(x: center.x + CGFloat(cos(rad)) * rIn, y: center.y + CGFloat(sin(rad)) * rIn))
+                    ticks.addLine(to: CGPoint(x: center.x + CGFloat(cos(rad)) * outerR, y: center.y + CGFloat(sin(rad)) * outerR))
+                }
+                context.stroke(ticks, with: .color(accent.opacity(0.62)), lineWidth: 0.65)
+
+                // Các điểm tín hiệu radar (blips)
+                let blips: [(Double, CGFloat, Color)] = [
+                    (-42.0, 0.54, accent),
+                    (36.0, 0.66, accent),
+                    (145.0, 0.42, secondary)
+                ]
+                for (deg, dist, col) in blips {
+                    let br = deg * .pi / 180.0
+                    let bx = center.x + CGFloat(cos(br)) * outerR * dist
+                    let by = center.y + CGFloat(sin(br)) * outerR * dist
+                    context.stroke(
+                        Path(ellipseIn: CGRect(x: bx - 3.6, y: by - 3.6, width: 7.2, height: 7.2)),
+                        with: .color(col.opacity(0.55)),
+                        lineWidth: 0.8
+                    )
+                    context.fill(
+                        Path(ellipseIn: CGRect(x: bx - 1.5, y: by - 1.5, width: 3.0, height: 3.0)),
+                        with: .color(col)
+                    )
+                }
+
+                // Tâm radar
+                context.fill(
+                    Path(ellipseIn: CGRect(x: center.x - 2.0, y: center.y - 2.0, width: 4.0, height: 4.0)),
+                    with: .color(accent)
+                )
+            }
+
+            // Quạt quét phosphor xoay bằng CoreAnimation GPU (0% CPU!)
+            ZStack {
                 Circle()
                     .fill(
                         AngularGradient(
                             gradient: Gradient(stops: [
                                 .init(color: accent.opacity(0.0), location: 0.0),
-                                .init(color: accent.opacity(0.0), location: 0.72),
-                                .init(color: accent.opacity(0.18), location: 0.88),
-                                .init(color: accent.opacity(0.62), location: 0.99),
+                                .init(color: accent.opacity(0.0), location: 0.74),
+                                .init(color: accent.opacity(0.18), location: 0.89),
+                                .init(color: accent.opacity(0.62), location: 0.995),
                                 .init(color: accent.opacity(0.0), location: 1.0)
                             ]),
                             center: .center
                         )
                     )
-                    .padding(size * 0.06)
-                    .rotationEffect(.degrees(angle - 90.0))
+                    .padding(size * 0.04)
 
-                // Precision degree ring, crosshairs, grids & leading beam
-                Canvas(opaque: false, rendersAsynchronously: true) { context, cSize in
-                    let center = CGPoint(x: cSize.width * 0.5, y: cSize.height * 0.5)
-                    let outerR = min(cSize.width, cSize.height) * 0.46
-
-                    // Concentric circles
-                    let rings: [(CGFloat, CGFloat, Double)] = [
-                        (1.0, 1.35, 0.85),
-                        (0.78, 0.75, 0.42),
-                        (0.54, 0.75, 0.35),
-                        (0.28, 0.75, 0.30)
-                    ]
-                    for (mult, lw, op) in rings {
-                        let r = outerR * mult
-                        context.stroke(
-                            Path(ellipseIn: CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2)),
-                            with: .color(accent.opacity(op)),
-                            lineWidth: lw
-                        )
+                // Tia kim quét sáng rực ở mép quạt
+                GeometryReader { g in
+                    let c = CGPoint(x: g.size.width * 0.5, y: g.size.height * 0.5)
+                    Path { p in
+                        p.move(to: c)
+                        p.addLine(to: CGPoint(x: g.size.width * 0.96, y: c.y))
                     }
-
-                    // Crosshair + diagonals
-                    var grid = Path()
-                    grid.move(to: CGPoint(x: center.x - outerR, y: center.y))
-                    grid.addLine(to: CGPoint(x: center.x + outerR, y: center.y))
-                    grid.move(to: CGPoint(x: center.x, y: center.y - outerR))
-                    grid.addLine(to: CGPoint(x: center.x, y: center.y + outerR))
-                    let d = outerR * 0.707
-                    grid.move(to: CGPoint(x: center.x - d, y: center.y - d))
-                    grid.addLine(to: CGPoint(x: center.x + d, y: center.y + d))
-                    grid.move(to: CGPoint(x: center.x + d, y: center.y - d))
-                    grid.addLine(to: CGPoint(x: center.x - d, y: center.y + d))
-                    context.stroke(grid, with: .color(accent.opacity(0.22)), lineWidth: 0.65)
-
-                    // 72 fine degree ticks
-                    var ticks = Path()
-                    for deg in stride(from: 0, to: 360, by: 5) {
-                        let rad = Double(deg) * .pi / 180.0
-                        let major = (deg % 30 == 0)
-                        let rIn = outerR * (major ? 0.84 : 0.91)
-                        ticks.move(to: CGPoint(x: center.x + CGFloat(cos(rad)) * rIn, y: center.y + CGFloat(sin(rad)) * rIn))
-                        ticks.addLine(to: CGPoint(x: center.x + CGFloat(cos(rad)) * outerR, y: center.y + CGFloat(sin(rad)) * outerR))
-                    }
-                    context.stroke(ticks, with: .color(accent.opacity(0.60)), lineWidth: 0.65)
-
-                    // Leading phosphor needle
-                    let rad = (angle - 90.0) * .pi / 180.0
-                    var needle = Path()
-                    needle.move(to: center)
-                    needle.addLine(to: CGPoint(
-                        x: center.x + CGFloat(cos(rad)) * outerR * 0.96,
-                        y: center.y + CGFloat(sin(rad)) * outerR * 0.96
-                    ))
-                    context.stroke(needle, with: .color(ZeroTheme.textWhite.opacity(0.85)), lineWidth: 1.5)
-
-                    // Two tactical blips
-                    let blips: [(Double, CGFloat, Color)] = [
-                        (angle - 118.0, 0.56, secondary),
-                        (angle - 210.0, 0.72, accent)
-                    ]
-                    for (deg, dist, col) in blips {
-                        let br = deg * .pi / 180.0
-                        let bx = center.x + CGFloat(cos(br)) * outerR * dist
-                        let by = center.y + CGFloat(sin(br)) * outerR * dist
-                        context.fill(
-                            Path(ellipseIn: CGRect(x: bx - 4.0, y: by - 4.0, width: 8.0, height: 8.0)),
-                            with: .color(col.opacity(0.28 * blipPulse))
-                        )
-                        context.fill(
-                            Path(ellipseIn: CGRect(x: bx - 1.9, y: by - 1.9, width: 3.8, height: 3.8)),
-                            with: .color(col.opacity(0.95))
-                        )
-                    }
-
-                    // Center core
-                    context.fill(
-                        Path(ellipseIn: CGRect(x: center.x - 2.3, y: center.y - 2.3, width: 4.6, height: 4.6)),
-                        with: .color(accent)
-                    )
+                    .stroke(accent, lineWidth: 1.4)
+                }
+            }
+            .rotationEffect(.degrees(rotating ? 360 : 0))
+            .onAppear {
+                withAnimation(.linear(duration: 4.2).repeatForever(autoreverses: false)) {
+                    rotating = true
                 }
             }
         }
         .frame(width: size, height: size)
-        .shadow(color: accent.opacity(0.32), radius: 7)
         .allowsHitTesting(false)
     }
 }
 
-/// Radar mini giữ tương thích
-struct ZeroTacticalRadarView: View {
-    let accent: Color
-    var secondary: Color? = nil
-    var size: CGFloat = 58
-    var speed: Double = 68.0
-    var showTicks: Bool = true
-
-    var body: some View {
-        ZeroBigRadarBayView(
-            accent: accent,
-            secondary: secondary ?? accent,
-            size: size,
-            speed: speed
-        )
-    }
-}
-
-/// Mạng nơ-ron kết nối cho giao diện QUANTUM (góc trái Logo Bay)
-struct ZeroQuantumConstellationView: View {
-    let primary: Color
-    let secondary: Color
-
-    var body: some View {
-        Canvas(opaque: false, rendersAsynchronously: true) { context, size in
-            let w = size.width
-            let h = size.height
-            let pts: [CGPoint] = [
-                CGPoint(x: w * 0.06, y: h * 0.22),
-                CGPoint(x: w * 0.14, y: h * 0.42),
-                CGPoint(x: w * 0.05, y: h * 0.68),
-                CGPoint(x: w * 0.20, y: h * 0.18),
-                CGPoint(x: w * 0.22, y: h * 0.62),
-                CGPoint(x: w * 0.14, y: h * 0.85)
-            ]
-            let edges = [(0,1),(0,3),(1,2),(1,3),(1,4),(2,5),(4,5),(3,4)]
-            var mesh = Path()
-            for (a, b) in edges {
-                mesh.move(to: pts[a])
-                mesh.addLine(to: pts[b])
-            }
-            context.stroke(mesh, with: .color(primary.opacity(0.22)), lineWidth: 0.7)
-            for (i, pt) in pts.enumerated() {
-                let col = i % 2 == 0 ? primary : secondary
-                context.fill(
-                    Path(ellipseIn: CGRect(x: pt.x - 1.9, y: pt.y - 1.9, width: 3.8, height: 3.8)),
-                    with: .color(col.opacity(0.65))
-                )
-            }
-        }
-        .allowsHitTesting(false)
-    }
-}
-
-/// Họa tiết đường mạch PCB điện tử cho giao diện QUANTUM
-struct ZeroQuantumCircuitOverlay: View {
-    let primaryColor: Color
-    let secondaryColor: Color
-    var opacity: Double = 0.24
-
-    var body: some View {
-        Canvas(opaque: false, rendersAsynchronously: true) { context, size in
-            let w = size.width
-            let h = size.height
-            guard w > 30, h > 20 else { return }
-
-            var leftTrace = Path()
-            leftTrace.move(to: CGPoint(x: 0, y: h * 0.26))
-            leftTrace.addLine(to: CGPoint(x: w * 0.11, y: h * 0.26))
-            leftTrace.addLine(to: CGPoint(x: w * 0.16, y: h * 0.42))
-            leftTrace.addLine(to: CGPoint(x: w * 0.22, y: h * 0.42))
-            leftTrace.move(to: CGPoint(x: 0, y: h * 0.72))
-            leftTrace.addLine(to: CGPoint(x: w * 0.08, y: h * 0.72))
-            leftTrace.addLine(to: CGPoint(x: w * 0.13, y: h * 0.58))
-            context.stroke(leftTrace, with: .color(primaryColor.opacity(opacity)), lineWidth: 1.0)
-
-            var rightTrace = Path()
-            rightTrace.move(to: CGPoint(x: w, y: h * 0.28))
-            rightTrace.addLine(to: CGPoint(x: w * 0.88, y: h * 0.28))
-            rightTrace.addLine(to: CGPoint(x: w * 0.83, y: h * 0.44))
-            rightTrace.addLine(to: CGPoint(x: w * 0.77, y: h * 0.44))
-            rightTrace.move(to: CGPoint(x: w, y: h * 0.74))
-            rightTrace.addLine(to: CGPoint(x: w * 0.90, y: h * 0.74))
-            rightTrace.addLine(to: CGPoint(x: w * 0.85, y: h * 0.60))
-            context.stroke(rightTrace, with: .color(secondaryColor.opacity(opacity)), lineWidth: 1.0)
-
-            let nodes: [(CGPoint, Color)] = [
-                (CGPoint(x: w * 0.22, y: h * 0.42), primaryColor),
-                (CGPoint(x: w * 0.13, y: h * 0.58), primaryColor),
-                (CGPoint(x: w * 0.77, y: h * 0.44), secondaryColor),
-                (CGPoint(x: w * 0.85, y: h * 0.60), secondaryColor)
-            ]
-            for (pt, col) in nodes {
-                let r = CGRect(x: pt.x - 2.2, y: pt.y - 2.2, width: 4.4, height: 4.4)
-                context.fill(Path(ellipseIn: r), with: .color(col.opacity(opacity * 1.8)))
-            }
-        }
-        .allowsHitTesting(false)
-    }
-}
-
-/// Vòng ngắm lượng tử xoay 2 chiều
-struct ZeroQuantumReticleView: View {
-    let primary: Color
-    let secondary: Color
-    var size: CGFloat = 68
-
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 60.0)) { timeline in
-            let t = timeline.date.timeIntervalSinceReferenceDate
-            let outerAngle = (t * 42.0).truncatingRemainder(dividingBy: 360.0)
-            let innerAngle = (-t * 68.0).truncatingRemainder(dividingBy: 360.0)
-
-            ZStack {
-                Circle()
-                    .fill(
-                        RadialGradient(
-                            colors: [primary.opacity(0.22), secondary.opacity(0.08), Color.clear],
-                            center: .center,
-                            startRadius: 2,
-                            endRadius: size * 0.55
-                        )
-                    )
-                    .frame(width: size, height: size)
-
-                Circle()
-                    .stroke(primary.opacity(0.85), style: StrokeStyle(lineWidth: 1.6, dash: [8, 4]))
-                    .frame(width: size * 0.94, height: size * 0.94)
-                    .rotationEffect(.degrees(outerAngle))
-
-                Circle()
-                    .stroke(secondary.opacity(0.88), style: StrokeStyle(lineWidth: 1.5, dash: [14, 7]))
-                    .frame(width: size * 0.68, height: size * 0.68)
-                    .rotationEffect(.degrees(innerAngle))
-
-                Circle()
-                    .stroke(primary.opacity(0.45), lineWidth: 0.9)
-                    .frame(width: size * 0.40, height: size * 0.40)
-
-                Circle()
-                    .fill(ZeroTheme.textWhite)
-                    .frame(width: 4, height: 4)
-                    .shadow(color: primary, radius: 5)
-            }
-        }
-        .frame(width: size, height: size)
-        .shadow(color: primary.opacity(0.35), radius: 6)
-        .allowsHitTesting(false)
-    }
-}
-
-/// Tâm ngắm nhỏ 2 bên logo Classic
-struct ZeroCrosshairMiniView: View {
-    let color: Color
-    var size: CGFloat = 22
-
-    var body: some View {
-        Canvas(opaque: false, rendersAsynchronously: true) { context, cSize in
-            let cx = cSize.width * 0.5
-            let cy = cSize.height * 0.5
-            let r = min(cx, cy) * 0.62
-            context.stroke(
-                Path(ellipseIn: CGRect(x: cx - r, y: cy - r, width: r * 2, height: r * 2)),
-                with: .color(color.opacity(0.85)),
-                lineWidth: 1.15
-            )
-            context.stroke(
-                Path(ellipseIn: CGRect(x: cx - r * 0.42, y: cy - r * 0.42, width: r * 0.84, height: r * 0.84)),
-                with: .color(color.opacity(0.55)),
-                lineWidth: 0.8
-            )
-            var lines = Path()
-            lines.move(to: CGPoint(x: cx - r * 1.48, y: cy))
-            lines.addLine(to: CGPoint(x: cx + r * 1.48, y: cy))
-            lines.move(to: CGPoint(x: cx, y: cy - r * 1.48))
-            lines.addLine(to: CGPoint(x: cx, y: cy + r * 1.48))
-            context.stroke(lines, with: .color(color.opacity(0.70)), lineWidth: 0.9)
-        }
-        .frame(width: size, height: size)
-        .allowsHitTesting(false)
-    }
-}
-
-// MARK: - 4. Thanh LED Đứng Rực Sáng & Sóng Quang Phổ Cho Status Deck
+// MARK: - 3. Thanh LED Đứng 12 Đoạn Cho Thẻ Status (Thuần Tĩnh — 0% CPU)
 struct ZeroVerticalLEDMeter: View {
     let litCount: Int
     let totalCount: Int
     let startColor: Color
     let endColor: Color
     var barHeight: CGFloat = 11
-    var isStandbyPulse: Bool = false
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: isStandbyPulse ? 1.0 / 12.0 : 1.0)) { timeline in
-            let pulse = isStandbyPulse
-                ? (0.45 + 0.55 * sin(timeline.date.timeIntervalSinceReferenceDate * 3.2))
-                : 1.0
-
-            HStack(spacing: 2.0) {
-                ForEach(0..<totalCount, id: \.self) { idx in
-                    let isLit = idx < litCount
-                    let useEnd = idx >= totalCount / 2
-                    let col = useEnd ? endColor : startColor
-
-                    RoundedRectangle(cornerRadius: 1.0, style: .continuous)
-                        .fill(isLit ? col.opacity(isStandbyPulse ? pulse : 1.0) : col.opacity(0.14))
-                        .frame(maxWidth: .infinity)
-                        .frame(height: barHeight)
-                        .shadow(color: isLit ? col.opacity(0.55 * (isStandbyPulse ? pulse : 1.0)) : .clear, radius: 2.5)
-                }
+        HStack(spacing: 1.7) {
+            ForEach(0..<totalCount, id: \.self) { idx in
+                let isLit = idx < litCount
+                let col = (idx >= totalCount * 2 / 3) ? endColor : startColor
+                RoundedRectangle(cornerRadius: 0.8, style: .continuous)
+                    .fill(isLit ? col : col.opacity(0.16))
+                    .frame(maxWidth: .infinity)
+                    .frame(height: barHeight)
             }
-            .frame(height: barHeight)
         }
+        .frame(height: barHeight)
     }
 }
 
-/// Cột quang phổ động cho Quantum Status & Telemetry
-struct ZeroSpectrumBarsView: View {
-    let primary: Color
-    let secondary: Color
-    var barCount: Int = 12
-    var height: CGFloat = 15
-
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { timeline in
-            let t = timeline.date.timeIntervalSinceReferenceDate
-            HStack(alignment: .bottom, spacing: 1.6) {
-                ForEach(0..<barCount, id: \.self) { idx in
-                    let wave = 0.35 + 0.65 * abs(sin(t * 2.4 + Double(idx) * 0.72))
-                    RoundedRectangle(cornerRadius: 0.8, style: .continuous)
-                        .fill(
-                            LinearGradient(
-                                colors: [primary, secondary],
-                                startPoint: .bottom,
-                                endPoint: .top
-                            )
-                        )
-                        .frame(maxWidth: .infinity)
-                        .frame(height: max(2.5, height * CGFloat(wave)))
-                }
-            }
-            .frame(height: height, alignment: .bottom)
-        }
-    }
-}
-
-/// Wrapper thanh chỉ số Status giữ tương thích
-struct ZeroStatusMeterBar: View {
-    let theme: ZeroHUDTheme
-    let fillFraction: Double
-    let primaryColor: Color
-    let secondaryColor: Color
-
-    var body: some View {
-        let clamped = min(1.0, max(0.08, fillFraction))
-        if theme == .tactical {
-            ZeroVerticalLEDMeter(
-                litCount: max(2, Int(round(clamped * 10.0))),
-                totalCount: 10,
-                startColor: primaryColor,
-                endColor: secondaryColor,
-                barHeight: 11,
-                isStandbyPulse: fillFraction < 0.30
-            )
-        } else if theme == .quantum {
-            ZeroSpectrumBarsView(
-                primary: primaryColor,
-                secondary: secondaryColor,
-                barCount: 11,
-                height: 11
-            )
-        } else {
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(primaryColor.opacity(0.18))
-                    Capsule()
-                        .fill(
-                            LinearGradient(
-                                colors: [primaryColor, secondaryColor],
-                                startPoint: .leading,
-                                endPoint: .trailing
-                            )
-                        )
-                        .frame(width: max(8, geo.size.width * CGFloat(clamped)))
-                        .shadow(color: primaryColor.opacity(0.70), radius: 3)
-                }
-            }
-            .frame(height: 3.6)
-        }
-    }
-}
-
-// MARK: - 5. Sóng ECG Toàn Chiều Rộng ([01]) & Đồ Thị Kép Toàn Chiều Rộng ([02])
+// MARK: - 4. Sóng ECG Toàn Chiều Rộng Cuộn Bằng GPU CoreAnimation (0% CPU, 120Hz Smooth!)
 struct ZeroFullWidthECGView: View {
     let phase: ZeroPowerPhase
     let waveColor: Color
-    var secondaryColor: Color? = nil
     var height: CGFloat = 34
-    var isQuantumSine: Bool = false
+
+    @State private var scrollOffset: CGFloat = 0
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 60.0)) { timeline in
-            let t = timeline.date.timeIntervalSinceReferenceDate
-            let secCol = secondaryColor ?? waveColor
+        GeometryReader { geo in
+            let w = max(60, geo.size.width)
+            let h = geo.size.height
+            let midY = h * 0.54
 
-            Canvas(opaque: false, rendersAsynchronously: true) { context, size in
-                let w = size.width
-                let h = size.height
-                guard w > 20, h > 10 else { return }
-                let midY = h * 0.54
-
-                // Crisp oscilloscope grid
-                var grid = Path()
-                for i in 1..<7 {
-                    let gx = w * CGFloat(i) / 7.0
-                    grid.move(to: CGPoint(x: gx, y: 0))
-                    grid.addLine(to: CGPoint(x: gx, y: h))
-                }
-                grid.move(to: CGPoint(x: 0, y: midY))
-                grid.addLine(to: CGPoint(x: w, y: midY))
-                context.stroke(grid, with: .color(waveColor.opacity(0.20)), lineWidth: 0.65)
-
-                let speed = phase == .countdown ? 1.25 : (phase == .online ? 0.62 : 0.45)
-                let scroll = (t * speed).truncatingRemainder(dividingBy: 1.0)
-                let samples = 96
-                var wave = Path()
-                var lastY = midY
-
-                for i in 0...samples {
-                    let nx = Double(i) / Double(samples)
-                    let px = CGFloat(nx) * w
-
-                    let amp: Double
-                    if phase == .lockdown {
-                        let u = (nx + scroll).truncatingRemainder(dividingBy: 1.0)
-                        amp = (u > 0.45 && u < 0.50) ? sin((u - 0.45) / 0.05 * .pi) * 0.16 : 0.0
-                    } else if isQuantumSine && phase == .online {
-                        amp = 0.62 * sin((nx * 3.0 + scroll) * .pi * 2.0)
-                    } else {
-                        // 3 realistic cardiac QRS pulses across full width
-                        let u = ((nx * 2.8) + scroll * 2.0).truncatingRemainder(dividingBy: 1.0)
-                        if u > 0.12 && u < 0.22 {
-                            amp = 0.22 * sin((u - 0.12) / 0.10 * .pi)
-                        } else if u >= 0.30 && u < 0.36 {
-                            amp = -0.32 * sin((u - 0.30) / 0.06 * .pi)
-                        } else if u >= 0.36 && u < 0.44 {
-                            amp = 0.96 * sin((u - 0.36) / 0.08 * .pi)
-                        } else if u >= 0.44 && u < 0.51 {
-                            amp = -0.58 * sin((u - 0.44) / 0.07 * .pi)
-                        } else if u >= 0.58 && u < 0.72 {
-                            amp = 0.30 * sin((u - 0.58) / 0.14 * .pi)
-                        } else {
-                            amp = 0.0
-                        }
-                    }
-
-                    let py = midY - CGFloat(amp) * (h * 0.44)
-                    if i == 0 {
-                        wave.move(to: CGPoint(x: px, y: py))
-                    } else {
-                        wave.addLine(to: CGPoint(x: px, y: py))
-                    }
-                    lastY = py
-                }
-
-                // Multi-layer neon phosphor bloom
-                context.stroke(wave, with: .color(waveColor.opacity(0.28)), style: StrokeStyle(lineWidth: 7.0, lineCap: .round, lineJoin: .round))
-                context.stroke(wave, with: .color(waveColor.opacity(0.60)), style: StrokeStyle(lineWidth: 3.4, lineCap: .round, lineJoin: .round))
-                context.stroke(wave, with: .color(secCol), style: StrokeStyle(lineWidth: 1.7, lineCap: .round, lineJoin: .round))
-                context.stroke(wave, with: .color(Color.white.opacity(0.72)), style: StrokeStyle(lineWidth: 0.75, lineCap: .round, lineJoin: .round))
-
-                // Glowing phosphor lead dot on right tip
-                context.fill(
-                    Path(ellipseIn: CGRect(x: w - 5.5, y: lastY - 4.0, width: 8.0, height: 8.0)),
-                    with: .color(waveColor.opacity(0.45))
-                )
-                context.fill(
-                    Path(ellipseIn: CGRect(x: w - 3.2, y: lastY - 1.9, width: 3.8, height: 3.8)),
-                    with: .color(ZeroTheme.textWhite)
-                )
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .frame(height: height)
-        .background(Color.black.opacity(0.38))
-        .overlay(
-            Rectangle()
-                .stroke(waveColor.opacity(0.28), lineWidth: 0.7)
-        )
-    }
-}
-
-/// Đồ thị sóng đôi toàn chiều rộng cho khối [02] GIÁM SÁT & TIẾN ĐỘ ĐƠN CHẠY
-struct ZeroPanoramicTelemetryChartView: View {
-    let theme: ZeroHUDTheme
-    let primaryColor: Color
-    let secondaryColor: Color
-    let readoutBadge: String
-    var height: CGFloat = 52
-    var isAlert: Bool = false
-
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 60.0)) { timeline in
-            let t = timeline.date.timeIntervalSinceReferenceDate
-            let scroll = t * (isAlert ? 1.1 : 0.48)
-
-            ZStack(alignment: .topTrailing) {
-                Canvas(opaque: false, rendersAsynchronously: true) { context, size in
-                    let w = size.width
-                    let h = size.height
-                    guard w > 30, h > 16 else { return }
-
-                    // Crisp cockpit grid
+            ZStack {
+                // Lưới oscilloscope tĩnh
+                Canvas(opaque: false, rendersAsynchronously: false) { context, size in
                     var grid = Path()
                     for i in 1..<8 {
-                        let gx = w * CGFloat(i) / 8.0
+                        let gx = size.width * CGFloat(i) / 8.0
                         grid.move(to: CGPoint(x: gx, y: 0))
-                        grid.addLine(to: CGPoint(x: gx, y: h))
+                        grid.addLine(to: CGPoint(x: gx, y: size.height))
                     }
-                    for j in 1..<3 {
-                        let gy = h * CGFloat(j) / 3.0
-                        grid.move(to: CGPoint(x: 0, y: gy))
-                        grid.addLine(to: CGPoint(x: w, y: gy))
-                    }
-                    context.stroke(grid, with: .color(primaryColor.opacity(0.16)), lineWidth: 0.65)
-
-                    let samples = 72
-                    var line1 = Path()
-                    var area1 = Path()
-                    var line2 = Path()
-                    var peakPt = CGPoint.zero
-                    var minY: CGFloat = h
-
-                    for i in 0...samples {
-                        let nx = Double(i) / Double(samples)
-                        let px = CGFloat(nx) * w
-
-                        let v1 = 0.50
-                            + 0.24 * sin(nx * 13.0 + scroll * 1.4)
-                            + 0.16 * cos(nx * 25.0 - scroll * 1.9)
-                            + 0.08 * sin(nx * 5.2 + scroll * 0.7)
-                        let py1 = h * (0.90 - CGFloat(min(0.95, max(0.08, v1))) * 0.78)
-
-                        let v2 = 0.42
-                            + 0.20 * cos(nx * 11.0 + scroll * 1.0)
-                            + 0.14 * sin(nx * 21.0 + scroll * 1.5)
-                        let py2 = h * (0.92 - CGFloat(min(0.92, max(0.08, v2))) * 0.74)
-
-                        let pt1 = CGPoint(x: px, y: py1)
-                        if i == 0 {
-                            line1.move(to: pt1)
-                            area1.move(to: CGPoint(x: px, y: h))
-                            area1.addLine(to: pt1)
-                            line2.move(to: CGPoint(x: px, y: py2))
-                        } else {
-                            line1.addLine(to: pt1)
-                            area1.addLine(to: pt1)
-                            line2.addLine(to: CGPoint(x: px, y: py2))
-                        }
-                        if py1 < minY {
-                            minY = py1
-                            peakPt = pt1
-                        }
-                    }
-                    area1.addLine(to: CGPoint(x: w, y: h))
-                    area1.closeSubpath()
-
-                    // Translucent vertical gradient fill under primary curve
-                    context.fill(
-                        area1,
-                        with: .linearGradient(
-                            Gradient(colors: [primaryColor.opacity(0.32), secondaryColor.opacity(0.04)]),
-                            startPoint: CGPoint(x: 0, y: 0),
-                            endPoint: CGPoint(x: 0, y: h)
-                        )
-                    )
-
-                    // Secondary glowing curve
-                    context.stroke(line2, with: .color(secondaryColor.opacity(0.32)), style: StrokeStyle(lineWidth: 4.0, lineCap: .round, lineJoin: .round))
-                    context.stroke(line2, with: .color(secondaryColor.opacity(0.92)), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
-
-                    // Primary glowing curve
-                    context.stroke(line1, with: .color(primaryColor.opacity(0.38)), style: StrokeStyle(lineWidth: 5.5, lineCap: .round, lineJoin: .round))
-                    context.stroke(line1, with: .color(primaryColor), style: StrokeStyle(lineWidth: 1.9, lineCap: .round, lineJoin: .round))
-                    context.stroke(line1, with: .color(Color.white.opacity(0.65)), style: StrokeStyle(lineWidth: 0.65, lineCap: .round, lineJoin: .round))
-
-                    // Glowing vertical crosshair on highest crest
-                    var cursor = Path()
-                    cursor.move(to: CGPoint(x: peakPt.x, y: 0))
-                    cursor.addLine(to: CGPoint(x: peakPt.x, y: h))
-                    context.stroke(cursor, with: .color(primaryColor.opacity(0.35)), style: StrokeStyle(lineWidth: 0.8, dash: [2, 2]))
-
-                    context.fill(
-                        Path(ellipseIn: CGRect(x: peakPt.x - 4.5, y: peakPt.y - 4.5, width: 9.0, height: 9.0)),
-                        with: .color(primaryColor.opacity(0.42))
-                    )
-                    context.fill(
-                        Path(ellipseIn: CGRect(x: peakPt.x - 2.2, y: peakPt.y - 2.2, width: 4.4, height: 4.4)),
-                        with: .color(ZeroTheme.textWhite)
-                    )
+                    grid.move(to: CGPoint(x: 0, y: size.height * 0.54))
+                    grid.addLine(to: CGPoint(x: size.width, y: size.height * 0.54))
+                    context.stroke(grid, with: .color(waveColor.opacity(0.20)), lineWidth: 0.65)
                 }
 
-                // Subtle top-right readout chip
-                Text(readoutBadge)
-                    .font(.system(size: 8.2, weight: .heavy, design: .monospaced))
-                    .foregroundColor(primaryColor)
-                    .padding(.horizontal, 5)
-                    .padding(.vertical, 2)
-                    .background(Color.black.opacity(0.68))
-                    .overlay(
-                        Rectangle().stroke(primaryColor.opacity(0.55), lineWidth: 0.7)
-                    )
-                    .padding(4)
+                // Đường sóng vẽ sẵn 2 chu kỳ dài 2*w, dịch chuyển mượt hoàn toàn trên GPU
+                ecgDoublePath(cycleWidth: w, height: h, midY: midY, flatline: phase == .lockdown)
+                    .stroke(waveColor.opacity(0.28), style: StrokeStyle(lineWidth: 5.5, lineCap: .round, lineJoin: .round))
+                    .frame(width: w * 2, height: h, alignment: .leading)
+                    .offset(x: scrollOffset)
+
+                ecgDoublePath(cycleWidth: w, height: h, midY: midY, flatline: phase == .lockdown)
+                    .stroke(waveColor, style: StrokeStyle(lineWidth: 1.65, lineCap: .round, lineJoin: .round))
+                    .frame(width: w * 2, height: h, alignment: .leading)
+                    .offset(x: scrollOffset)
+
+                ecgDoublePath(cycleWidth: w, height: h, midY: midY, flatline: phase == .lockdown)
+                    .stroke(Color.white.opacity(0.55), style: StrokeStyle(lineWidth: 0.6, lineCap: .round, lineJoin: .round))
+                    .frame(width: w * 2, height: h, alignment: .leading)
+                    .offset(x: scrollOffset)
+            }
+            .onAppear {
+                scrollOffset = 0
+                let dur: Double = phase == .countdown ? 1.8 : 3.2
+                withAnimation(.linear(duration: dur).repeatForever(autoreverses: false)) {
+                    scrollOffset = -w
+                }
             }
         }
         .frame(maxWidth: .infinity)
         .frame(height: height)
         .background(Color.black.opacity(0.42))
+        .clipped()
         .overlay(
-            Rectangle().stroke(primaryColor.opacity(0.35), lineWidth: 0.8)
+            Rectangle().stroke(waveColor.opacity(0.28), lineWidth: 0.7)
         )
+    }
+
+    private func ecgDoublePath(cycleWidth w: CGFloat, height h: CGFloat, midY: CGFloat, flatline: Bool) -> Path {
+        var path = Path()
+        let pulsesPerCycle = 3
+        let segW = w / CGFloat(pulsesPerCycle)
+        let ampScale = h * 0.42
+
+        path.move(to: CGPoint(x: 0, y: midY))
+        for cycle in 0..<2 {
+            let baseCycleX = CGFloat(cycle) * w
+            for p in 0..<pulsesPerCycle {
+                let x0 = baseCycleX + CGFloat(p) * segW
+                if flatline {
+                    path.addLine(to: CGPoint(x: x0 + segW * 0.44, y: midY))
+                    path.addLine(to: CGPoint(x: x0 + segW * 0.48, y: midY - ampScale * 0.16))
+                    path.addLine(to: CGPoint(x: x0 + segW * 0.52, y: midY))
+                    path.addLine(to: CGPoint(x: x0 + segW, y: midY))
+                } else {
+                    path.addLine(to: CGPoint(x: x0 + segW * 0.18, y: midY))
+                    path.addLine(to: CGPoint(x: x0 + segW * 0.24, y: midY - ampScale * 0.16))
+                    path.addLine(to: CGPoint(x: x0 + segW * 0.30, y: midY))
+                    path.addLine(to: CGPoint(x: x0 + segW * 0.36, y: midY + ampScale * 0.28))
+                    path.addLine(to: CGPoint(x: x0 + segW * 0.44, y: midY - ampScale * 0.94))
+                    path.addLine(to: CGPoint(x: x0 + segW * 0.52, y: midY + ampScale * 0.56))
+                    path.addLine(to: CGPoint(x: x0 + segW * 0.60, y: midY - ampScale * 0.18))
+                    path.addLine(to: CGPoint(x: x0 + segW * 0.68, y: midY))
+                    path.addLine(to: CGPoint(x: x0 + segW, y: midY))
+                }
+            }
+        }
+        return path
     }
 }
 
-/// Wrapper đồ thị mini giữ tương thích
-struct ZeroMiniTelemetryChartView: View {
-    let theme: ZeroHUDTheme
+// MARK: - 5. Đồ Thị Kép Toàn Chiều Rộng [02] (Tĩnh Sắc Nét + Tia Quét GPU — 0% CPU!)
+struct ZeroPanoramicTelemetryChartView: View {
     let primaryColor: Color
     let secondaryColor: Color
-    var isAlert: Bool = false
+    let readoutBadge: String
+    var height: CGFloat = 52
+
+    @State private var scanProgress: CGFloat = 0
 
     var body: some View {
-        ZeroPanoramicTelemetryChartView(
-            theme: theme,
-            primaryColor: primaryColor,
-            secondaryColor: secondaryColor,
-            readoutBadge: isAlert ? "ALERT" : "LIVE",
-            height: 44,
-            isAlert: isAlert
+        GeometryReader { geo in
+            ZStack(alignment: .topTrailing) {
+                Canvas(opaque: false, rendersAsynchronously: false) { context, size in
+                    let w = size.width
+                    let h = size.height
+                    guard w > 30, h > 16 else { return }
+
+                    // Lưới tọa độ sắc
+                    var grid = Path()
+                    for i in 1..<10 {
+                        let gx = w * CGFloat(i) / 10.0
+                        grid.move(to: CGPoint(x: gx, y: 0))
+                        grid.addLine(to: CGPoint(x: gx, y: h))
+                    }
+                    for j in 1..<4 {
+                        let gy = h * CGFloat(j) / 4.0
+                        grid.move(to: CGPoint(x: 0, y: gy))
+                        grid.addLine(to: CGPoint(x: w, y: gy))
+                    }
+                    context.stroke(grid, with: .color(primaryColor.opacity(0.16)), lineWidth: 0.6)
+
+                    // 2 đường sóng thực tế giống hệt ảnh mẫu (đỏ san hô + vàng hổ phách)
+                    let redPts: [Double] = [
+                        0.18, 0.34, 0.26, 0.18, 0.24, 0.36, 0.22, 0.68, 0.26, 0.18,
+                        0.28, 0.42, 0.62, 0.42, 0.24, 0.36, 0.22, 0.46, 0.86, 0.38,
+                        0.58, 0.48, 0.28, 0.56, 0.38
+                    ]
+                    let goldPts: [Double] = [
+                        0.14, 0.22, 0.32, 0.24, 0.18, 0.28, 0.34, 0.52, 0.20, 0.26,
+                        0.36, 0.48, 0.54, 0.36, 0.20, 0.26, 0.32, 0.38, 0.72, 0.30,
+                        0.46, 0.52, 0.34, 0.44, 0.26
+                    ]
+
+                    func smoothCurve(_ vals: [Double], closeArea: Bool) -> Path {
+                        var p = Path()
+                        let count = vals.count
+                        let step = w / CGFloat(count - 1)
+                        let pts: [CGPoint] = vals.enumerated().map { idx, v in
+                            CGPoint(x: CGFloat(idx) * step, y: h * (0.94 - CGFloat(v) * 0.84))
+                        }
+                        guard let first = pts.first else { return p }
+                        if closeArea {
+                            p.move(to: CGPoint(x: 0, y: h))
+                            p.addLine(to: first)
+                        } else {
+                            p.move(to: first)
+                        }
+                        for i in 1..<pts.count {
+                            let prev = pts[i - 1]
+                            let curr = pts[i]
+                            let mid = CGPoint(x: (prev.x + curr.x) * 0.5, y: (prev.y + curr.y) * 0.5)
+                            p.addQuadCurve(to: mid, control: prev)
+                        }
+                        if let last = pts.last {
+                            p.addLine(to: last)
+                        }
+                        if closeArea {
+                            p.addLine(to: CGPoint(x: w, y: h))
+                            p.closeSubpath()
+                        }
+                        return p
+                    }
+
+                    let area = smoothCurve(redPts, closeArea: true)
+                    context.fill(
+                        area,
+                        with: .linearGradient(
+                            Gradient(colors: [secondaryColor.opacity(0.32), primaryColor.opacity(0.06), Color.clear]),
+                            startPoint: CGPoint(x: 0, y: 0),
+                            endPoint: CGPoint(x: 0, y: h)
+                        )
+                    )
+
+                    let goldLine = smoothCurve(goldPts, closeArea: false)
+                    context.stroke(goldLine, with: .color(primaryColor.opacity(0.30)), style: StrokeStyle(lineWidth: 3.6, lineCap: .round, lineJoin: .round))
+                    context.stroke(goldLine, with: .color(primaryColor), style: StrokeStyle(lineWidth: 1.4, lineCap: .round, lineJoin: .round))
+
+                    let redLine = smoothCurve(redPts, closeArea: false)
+                    context.stroke(redLine, with: .color(secondaryColor.opacity(0.35)), style: StrokeStyle(lineWidth: 4.5, lineCap: .round, lineJoin: .round))
+                    context.stroke(redLine, with: .color(secondaryColor), style: StrokeStyle(lineWidth: 1.75, lineCap: .round, lineJoin: .round))
+                }
+
+                // Tia quét dọc mảnh chạy mượt bằng GPU
+                Rectangle()
+                    .fill(
+                        LinearGradient(
+                            colors: [Color.clear, primaryColor.opacity(0.42), Color.clear],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                    )
+                    .frame(width: 24, height: geo.size.height)
+                    .offset(x: -geo.size.width + scanProgress * (geo.size.width + 24))
+                    .allowsHitTesting(false)
+
+                Text(readoutBadge)
+                    .font(.system(size: 8.4, weight: .bold, design: .monospaced))
+                    .foregroundColor(primaryColor)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 1.5)
+                    .background(Color.black.opacity(0.60))
+                    .padding(4)
+            }
+            .onAppear {
+                withAnimation(.linear(duration: 4.5).repeatForever(autoreverses: false)) {
+                    scanProgress = 1.0
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: height)
+        .background(Color.black.opacity(0.36))
+        .clipped()
+        .overlay(
+            Rectangle().stroke(primaryColor.opacity(0.28), lineWidth: 0.75)
         )
     }
 }
 
-// MARK: - 6. Biểu Tượng Vector Hầm Hố Thuần SwiftUI (Không Hộp Bo Tròn Nhạt Nhẽo)
-/// 3 khối lập phương isometric xếp chồng (mục [04] QUẢN LÝ DỊCH VỤ)
-struct ZeroIsometricCubesIcon: View {
-    let color: Color
-    var size: CGFloat = 34
+// MARK: - 6. Biểu Tượng Vector Quân Sự Sắc Nét (Không Hộp Bo Tròn)
+struct ZeroRadiationEmblemView: View {
+    let phase: ZeroPowerPhase
+    var size: CGFloat = 50
+    var onlineTheme: ZeroHUDTheme = .tactical
+
+    @State private var spinning: Bool = false
 
     var body: some View {
-        Canvas(opaque: false, rendersAsynchronously: true) { context, cSize in
+        let mainColor: Color = (phase == .countdown) ? ZeroTheme.amber : ZeroTheme.red
+
+        ZStack {
+            Circle()
+                .fill(
+                    RadialGradient(
+                        colors: [mainColor.opacity(0.30), Color.black.opacity(0.82)],
+                        center: .center,
+                        startRadius: 2,
+                        endRadius: size * 0.52
+                    )
+                )
+                .frame(width: size, height: size)
+
+            Circle()
+                .stroke(mainColor, lineWidth: 1.9)
+                .frame(width: size * 0.88, height: size * 0.88)
+
+            Canvas(opaque: false, rendersAsynchronously: false) { context, cSize in
+                let center = CGPoint(x: cSize.width * 0.5, y: cSize.height * 0.5)
+                let outerR = min(cSize.width, cSize.height) * 0.43
+                let innerR = min(cSize.width, cSize.height) * 0.17
+
+                for i in 0..<3 {
+                    let startDeg = Double(i) * 120.0 - 90.0 - 28.0
+                    let endDeg = startDeg + 56.0
+                    var blade = Path()
+                    blade.addArc(center: center, radius: outerR, startAngle: .degrees(startDeg), endAngle: .degrees(endDeg), clockwise: false)
+                    blade.addArc(center: center, radius: innerR, startAngle: .degrees(endDeg), endAngle: .degrees(startDeg), clockwise: true)
+                    blade.closeSubpath()
+                    context.fill(blade, with: .color(mainColor))
+                }
+
+                let coreR = min(cSize.width, cSize.height) * 0.11
+                context.fill(
+                    Path(ellipseIn: CGRect(x: center.x - coreR, y: center.y - coreR, width: coreR * 2, height: coreR * 2)),
+                    with: .color(mainColor)
+                )
+            }
+            .frame(width: size * 0.78, height: size * 0.78)
+            .rotationEffect(.degrees(spinning ? 360 : 0))
+            .onAppear {
+                let dur: Double = phase == .lockdown ? 3.5 : (phase == .countdown ? 6.0 : 12.0)
+                withAnimation(.linear(duration: dur).repeatForever(autoreverses: false)) {
+                    spinning = true
+                }
+            }
+        }
+        .frame(width: size, height: size)
+    }
+}
+
+struct ZeroIsometricCubesIcon: View {
+    let color: Color
+    var size: CGFloat = 32
+
+    var body: some View {
+        Canvas(opaque: false, rendersAsynchronously: false) { context, cSize in
             let w = cSize.width
             let h = cSize.height
             let r = min(w, h) * 0.21
@@ -1147,12 +863,12 @@ struct ZeroIsometricCubesIcon: View {
                     p.addLine(to: CGPoint(x: cx + r * 0.92, y: cy + r * 0.50))
                     p.closeSubpath()
                 }
-                context.fill(top, with: .color(color.opacity(1.0)))
-                context.fill(left, with: .color(color.opacity(0.68)))
-                context.fill(right, with: .color(color.opacity(0.42)))
-                context.stroke(top, with: .color(Color.black.opacity(0.5)), lineWidth: 0.7)
-                context.stroke(left, with: .color(Color.black.opacity(0.5)), lineWidth: 0.7)
-                context.stroke(right, with: .color(Color.black.opacity(0.5)), lineWidth: 0.7)
+                context.fill(top, with: .color(color))
+                context.fill(left, with: .color(color.opacity(0.70)))
+                context.fill(right, with: .color(color.opacity(0.45)))
+                context.stroke(top, with: .color(Color.black.opacity(0.55)), lineWidth: 0.7)
+                context.stroke(left, with: .color(Color.black.opacity(0.55)), lineWidth: 0.7)
+                context.stroke(right, with: .color(Color.black.opacity(0.55)), lineWidth: 0.7)
             }
 
             drawCube(cx: w * 0.50, cy: h * 0.28)
@@ -1160,11 +876,9 @@ struct ZeroIsometricCubesIcon: View {
             drawCube(cx: w * 0.70, cy: h * 0.63)
         }
         .frame(width: size, height: size)
-        .shadow(color: color.opacity(0.55), radius: 5)
     }
 }
 
-/// Biểu tượng bánh răng + ổ khóa bảo mật (mục [05])
 struct ZeroGearLockIcon: View {
     let color: Color
     var size: CGFloat = 34
@@ -1174,7 +888,6 @@ struct ZeroGearLockIcon: View {
             Image(systemName: "gearshape.fill")
                 .font(.system(size: size * 0.80, weight: .bold))
                 .foregroundColor(color)
-                .shadow(color: color.opacity(0.65), radius: 5)
                 .offset(x: -3, y: -3)
 
             ZStack {
@@ -1191,38 +904,7 @@ struct ZeroGearLockIcon: View {
     }
 }
 
-/// Biểu tượng loa phát thanh + sóng xung kích (mục [06])
-struct ZeroBroadcastSpeakerIcon: View {
-    let color: Color
-    var size: CGFloat = 34
-
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 24.0)) { timeline in
-            let pulse = 0.55 + 0.45 * sin(timeline.date.timeIntervalSinceReferenceDate * 4.5)
-            Image(systemName: "speaker.wave.3.fill")
-                .font(.system(size: size * 0.74, weight: .bold))
-                .foregroundColor(color)
-                .shadow(color: color.opacity(0.55 + 0.3 * pulse), radius: 6)
-        }
-        .frame(width: size, height: size)
-    }
-}
-
-/// Biểu tượng khiên bảo mật lõi (mục [07])
-struct ZeroShieldCoreIcon: View {
-    let color: Color
-    var size: CGFloat = 34
-
-    var body: some View {
-        Image(systemName: "shield.lefthalf.filled")
-            .font(.system(size: size * 0.78, weight: .bold))
-            .foregroundColor(color)
-            .shadow(color: color.opacity(0.62), radius: 5)
-            .frame(width: size, height: size)
-    }
-}
-
-// MARK: - 7. Hình Lục Giác & Nền Kính HUD
+// MARK: - 7. Hình Lục Giác & Phụ Kiện Cho Identity Vault / Killswitch
 struct ZeroHexagonShape: Shape {
     func path(in rect: CGRect) -> Path {
         let cx = rect.midX
@@ -1247,23 +929,26 @@ struct ZeroHexAvatarView: View {
     var size: CGFloat = 36
     var showRadarRing: Bool = false
 
+    @State private var ringSpin: Bool = false
+
     var body: some View {
         ZStack {
             if showRadarRing {
-                ZeroQuantumReticleView(
-                    primary: accent,
-                    secondary: secondaryAccent ?? accent,
-                    size: size + 16
-                )
+                Circle()
+                    .stroke(accent.opacity(0.68), style: StrokeStyle(lineWidth: 1.3, dash: [7, 4]))
+                    .frame(width: size + 14, height: size + 14)
+                    .rotationEffect(.degrees(ringSpin ? 360 : 0))
+                    .onAppear {
+                        withAnimation(.linear(duration: 9.0).repeatForever(autoreverses: false)) {
+                            ringSpin = true
+                        }
+                    }
             }
 
             ZeroHexagonShape()
                 .fill(
                     RadialGradient(
-                        gradient: Gradient(colors: [
-                            accent.opacity(0.32),
-                            ZeroTheme.bgAvatar
-                        ]),
+                        colors: [accent.opacity(0.28), ZeroTheme.bgAvatar],
                         center: .center,
                         startRadius: 2,
                         endRadius: size * 0.65
@@ -1272,18 +957,18 @@ struct ZeroHexAvatarView: View {
                 .frame(width: size, height: size)
 
             ZeroHexagonShape()
-                .stroke(accent.opacity(0.95), lineWidth: showRadarRing ? 1.9 : 1.35)
+                .stroke(accent, lineWidth: showRadarRing ? 1.8 : 1.3)
                 .frame(width: size, height: size)
 
             Text(initials)
                 .font(.system(size: size * 0.34, weight: .heavy, design: .monospaced))
                 .foregroundColor(ZeroTheme.textWhite)
-                .shadow(color: accent.opacity(0.70), radius: 3)
         }
-        .frame(width: showRadarRing ? size + 18 : size, height: showRadarRing ? size + 18 : size)
+        .frame(width: showRadarRing ? size + 16 : size, height: showRadarRing ? size + 16 : size)
     }
 }
 
+/// Nền kính tĩnh siêu nhẹ (KHÔNG TimelineView, KHÔNG lag)
 struct ZeroTacticalGlassBackdrop: View {
     let accent: Color
     let secondaryAccent: Color
@@ -1291,55 +976,64 @@ struct ZeroTacticalGlassBackdrop: View {
     var radialOrigin: UnitPoint = UnitPoint(x: 0.2, y: 0.3)
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { timeline in
-            let scanProg = (timeline.date.timeIntervalSinceReferenceDate * 0.24).truncatingRemainder(dividingBy: 1.0)
+        ZStack {
+            LinearGradient(
+                colors: [ZeroTheme.bgInner, ZeroTheme.bgArmorDeep],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            RadialGradient(
+                colors: [accent.opacity(0.20), secondaryAccent.opacity(0.06), Color.clear],
+                center: radialOrigin,
+                startRadius: 4,
+                endRadius: 210
+            )
+        }
+        .allowsHitTesting(false)
+    }
+}
 
-            ZStack {
-                LinearGradient(
-                    colors: [ZeroTheme.bgInner, ZeroTheme.bgArmorDeep],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
+/// Lớp nền kính tĩnh + sóng nhẹ cho màn hình Killswitch (tối ưu 0% lag)
+struct ZeroCinemaHUDGlassLayer: View {
+    let accent: Color
+    let secondaryAccent: Color
+    let waveOriginX: CGFloat
+    let isFastPulse: Bool
 
-                RadialGradient(
-                    gradient: Gradient(colors: [
-                        accent.opacity(0.24),
-                        secondaryAccent.opacity(0.08),
-                        Color.clear
-                    ]),
-                    center: radialOrigin,
-                    startRadius: 4,
-                    endRadius: 210
-                )
+    var body: some View {
+        ZStack {
+            RadialGradient(
+                gradient: Gradient(colors: [
+                    accent.opacity(0.28),
+                    accent.opacity(0.10),
+                    Color(red: 11/255, green: 11/255, blue: 14/255)
+                ]),
+                center: UnitPoint(x: waveOriginX, y: 0.5),
+                startRadius: 6,
+                endRadius: 210
+            )
 
-                Canvas(opaque: false, rendersAsynchronously: true) { context, size in
-                    let w = size.width
-                    let h = size.height
-
-                    // Vân kính sọc chéo mảnh
-                    var diag = Path()
-                    let step: CGFloat = 10.0
-                    var x: CGFloat = -h
-                    while x < w + h {
-                        diag.move(to: CGPoint(x: x, y: h))
-                        diag.addLine(to: CGPoint(x: x + h * 0.72, y: 0))
-                        x += step
-                    }
-                    context.stroke(diag, with: .color(accent.opacity(0.055)), lineWidth: 0.85)
-
-                    // Tia scanline quét dọc tinh tế
-                    let sy = CGFloat(scanProg) * h
-                    var line = Path()
-                    line.move(to: CGPoint(x: 4, y: sy))
-                    line.addLine(to: CGPoint(x: w - 4, y: sy))
-                    context.stroke(line, with: .color(secondaryAccent.opacity(0.18)), lineWidth: 0.85)
+            Canvas(opaque: false, rendersAsynchronously: false) { context, size in
+                let w = size.width
+                let h = size.height
+                var diagPath = Path()
+                let step: CGFloat = 10.0
+                var x: CGFloat = -h
+                while x < w + h {
+                    diagPath.move(to: CGPoint(x: x, y: h))
+                    diagPath.addLine(to: CGPoint(x: x + h * 0.72, y: 0))
+                    x += step
                 }
+                context.stroke(diagPath, with: .color(accent.opacity(0.055)), lineWidth: 0.9)
 
-                if showCircuit {
-                    ZeroQuantumCircuitOverlay(
-                        primaryColor: accent,
-                        secondaryColor: secondaryAccent,
-                        opacity: 0.24
+                let center = CGPoint(x: w * waveOriginX, y: h * 0.5)
+                let maxR = max(w, h) * 0.54
+                for idx in 1...3 {
+                    let radius = maxR * CGFloat(idx) / 3.0
+                    context.stroke(
+                        Path(ellipseIn: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)),
+                        with: .color(accent.opacity(0.20 / Double(idx))),
+                        lineWidth: 1.0
                     )
                 }
             }
@@ -1348,96 +1042,6 @@ struct ZeroTacticalGlassBackdrop: View {
     }
 }
 
-/// Lớp nền kính HUD điện ảnh giữ nguyên cho Killswitch v1.3.1
-struct ZeroCinemaHUDGlassLayer: View {
-    let accent: Color
-    let secondaryAccent: Color
-    let waveOriginX: CGFloat
-    let isFastPulse: Bool
-
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 45.0)) { timeline in
-            let t = timeline.date.timeIntervalSinceReferenceDate
-            let scanProg = (t * (isFastPulse ? 0.55 : 0.34)).truncatingRemainder(dividingBy: 1.0)
-            let waveSpeed = isFastPulse ? 0.85 : 0.45
-
-            ZStack {
-                RadialGradient(
-                    gradient: Gradient(colors: [
-                        accent.opacity(0.30),
-                        accent.opacity(0.12),
-                        Color(red: 10/255, green: 12/255, blue: 17/255).opacity(0.96)
-                    ]),
-                    center: UnitPoint(x: waveOriginX, y: 0.5),
-                    startRadius: 6,
-                    endRadius: 210
-                )
-
-                Canvas(opaque: false, rendersAsynchronously: true) { context, size in
-                    let w = size.width
-                    let h = size.height
-
-                    var diagPath = Path()
-                    let step: CGFloat = 9.0
-                    var x: CGFloat = -h
-                    while x < w + h {
-                        diagPath.move(to: CGPoint(x: x, y: h))
-                        diagPath.addLine(to: CGPoint(x: x + h * 0.72, y: 0))
-                        x += step
-                    }
-                    context.stroke(diagPath, with: .color(accent.opacity(0.065)), lineWidth: 1.0)
-
-                    let center = CGPoint(x: w * waveOriginX, y: h * 0.5)
-                    let maxR = max(w, h) * 0.62
-                    for idx in 0..<3 {
-                        let phase = (t * waveSpeed + Double(idx) / 3.0).truncatingRemainder(dividingBy: 1.0)
-                        let radius = 18.0 + CGFloat(phase) * maxR
-                        let alpha = (1.0 - phase) * (1.0 - phase) * 0.36
-                        let rect = CGRect(
-                            x: center.x - radius,
-                            y: center.y - radius,
-                            width: radius * 2,
-                            height: radius * 2
-                        )
-                        context.stroke(
-                            Path(ellipseIn: rect),
-                            with: .color(accent.opacity(alpha)),
-                            lineWidth: idx == 0 ? 1.5 : 1.0
-                        )
-                    }
-
-                    let tickH = h * 0.44
-                    let tickTop = (h - tickH) * 0.5
-                    let tickStep: CGFloat = 6.5
-                    for side in [CGFloat(5.5), w - 10.5] {
-                        var ty = tickTop
-                        while ty < tickTop + tickH {
-                            var tp = Path()
-                            tp.move(to: CGPoint(x: side, y: ty + 3.0))
-                            tp.addLine(to: CGPoint(x: side + 4.8, y: ty - 1.5))
-                            tp.addLine(to: CGPoint(x: side + 4.8, y: ty + 0.9))
-                            tp.addLine(to: CGPoint(x: side, y: ty + 5.4))
-                            tp.closeSubpath()
-                            context.fill(tp, with: .color(secondaryAccent.opacity(0.50)))
-                            ty += tickStep
-                        }
-                    }
-
-                    let sy = CGFloat(scanProg) * h
-                    let bandRect = CGRect(x: 0, y: sy - 5, width: w, height: 10)
-                    context.fill(Path(bandRect), with: .color(accent.opacity(0.06)))
-                    var scanLine = Path()
-                    scanLine.move(to: CGPoint(x: 8, y: sy))
-                    scanLine.addLine(to: CGPoint(x: w - 8, y: sy))
-                    context.stroke(scanLine, with: .color(secondaryAccent.opacity(0.26)), lineWidth: 0.9)
-                }
-            }
-        }
-        .allowsHitTesting(false)
-    }
-}
-
-/// Khung viền đôi phát sáng Neon dùng chung (giữ tương thích cho Killswitch & Preview 503)
 struct ZeroDoubleNeonBezelOverlay: View {
     let accent: Color
     let barAccent: Color
@@ -1447,25 +1051,20 @@ struct ZeroDoubleNeonBezelOverlay: View {
     var showPlasmaBars: Bool = true
 
     var body: some View {
+        let cut = max(8, cornerRadius - 2)
         ZStack {
-            ZeroChamferedShape(cut: max(8, cornerRadius - 2))
-                .stroke(accent.opacity(0.84 + 0.16 * pulse), lineWidth: 1.5)
+            ZeroChamferedShape(cut: cut)
+                .stroke(accent.opacity(0.85 + 0.15 * pulse), lineWidth: 1.5)
 
-            ZeroChamferedShape(cut: max(6, cornerRadius - 5))
-                .stroke(barAccent.opacity(0.28 + 0.16 * pulse), lineWidth: 0.8)
-                .padding(3.5)
+            ZeroChamferedShape(cut: max(5, cut - 3))
+                .stroke(barAccent.opacity(0.28), lineWidth: 0.8)
+                .padding(3.2)
 
             if showPlasmaBars {
                 VStack {
-                    Capsule()
-                        .fill(barAccent)
-                        .frame(width: 96, height: 2.4)
-                        .shadow(color: barAccent.opacity(0.95), radius: 5)
+                    Capsule().fill(barAccent).frame(width: 90, height: 2.2)
                     Spacer()
-                    Capsule()
-                        .fill(accent)
-                        .frame(width: 72, height: 2.0)
-                        .shadow(color: accent.opacity(0.85), radius: 4)
+                    Capsule().fill(accent).frame(width: 68, height: 2.0)
                 }
                 .padding(.vertical, 0.5)
             }
@@ -1474,238 +1073,71 @@ struct ZeroDoubleNeonBezelOverlay: View {
     }
 }
 
-/// Còi đèn báo động 3D-vector + vòng sóng năng lượng
 struct ZeroSirenBeaconView: View {
     let accent: Color
     let isAlertMode: Bool
     var size: CGFloat = 46
 
+    @State private var pulseOn: Bool = false
+
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 45.0)) { timeline in
-            let t = timeline.date.timeIntervalSinceReferenceDate
-            let strobe = 0.5 + 0.5 * sin(t * (isAlertMode ? 7.5 : 4.2))
-            let waveShift = (t * (isAlertMode ? 1.3 : 0.8)).truncatingRemainder(dividingBy: 1.0)
-
-            ZStack {
-                Circle()
-                    .fill(
-                        RadialGradient(
-                            gradient: Gradient(colors: [
-                                accent.opacity(0.55 * strobe + 0.18),
-                                accent.opacity(0.14),
-                                Color.clear
-                            ]),
-                            center: .center,
-                            startRadius: 2,
-                            endRadius: size * 0.56
-                        )
+        ZStack {
+            Circle()
+                .fill(
+                    RadialGradient(
+                        colors: [accent.opacity(pulseOn ? 0.55 : 0.20), Color.clear],
+                        center: .center,
+                        startRadius: 2,
+                        endRadius: size * 0.55
                     )
+                )
 
-                Canvas(opaque: false, rendersAsynchronously: true) { context, cSize in
-                    let cx = cSize.width * 0.5
-                    let cy = cSize.height * 0.5
-
-                    for idx in 0..<2 {
-                        let p = (waveShift + Double(idx) * 0.5).truncatingRemainder(dividingBy: 1.0)
-                        let r = cSize.width * (0.24 + CGFloat(p) * 0.24)
-                        let alpha = (1.0 - p) * 0.85
-
-                        var leftArc = Path()
-                        leftArc.addArc(center: CGPoint(x: cx, y: cy), radius: r, startAngle: .degrees(142), endAngle: .degrees(218), clockwise: false)
-                        context.stroke(leftArc, with: .color(accent.opacity(alpha)), style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
-
-                        var rightArc = Path()
-                        rightArc.addArc(center: CGPoint(x: cx, y: cy), radius: r, startAngle: .degrees(-38), endAngle: .degrees(38), clockwise: false)
-                        context.stroke(rightArc, with: .color(accent.opacity(alpha)), style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
-                    }
-
-                    if isAlertMode {
-                        let domeW = cSize.width * 0.34
-                        let domeH = cSize.height * 0.34
-                        let domeRect = CGRect(x: cx - domeW * 0.5, y: cy - domeH * 0.45, width: domeW, height: domeH)
-                        var dome = Path()
-                        dome.move(to: CGPoint(x: domeRect.minX, y: domeRect.maxY))
-                        dome.addLine(to: CGPoint(x: domeRect.minX + 1.5, y: domeRect.midY))
-                        dome.addArc(center: CGPoint(x: cx, y: domeRect.midY), radius: domeW * 0.5 - 1.5, startAngle: .degrees(180), endAngle: .degrees(0), clockwise: false)
-                        dome.addLine(to: CGPoint(x: domeRect.maxX, y: domeRect.maxY))
-                        dome.closeSubpath()
-
-                        context.fill(dome, with: .color(accent.opacity(0.85 + 0.15 * strobe)))
-                        context.stroke(dome, with: .color(Color.white.opacity(0.65 * strobe)), lineWidth: 1.0)
-
-                        let baseRect = CGRect(x: cx - domeW * 0.62, y: domeRect.maxY, width: domeW * 1.24, height: 4.5)
-                        context.fill(Path(roundedRect: baseRect, cornerRadius: 1.5), with: .color(Color(red: 72/255, green: 80/255, blue: 96/255)))
-
-                        let coreR: CGFloat = 3.2 + CGFloat(strobe) * 1.6
-                        let coreRect = CGRect(x: cx - coreR, y: domeRect.midY - coreR * 0.7, width: coreR * 2, height: coreR * 2)
-                        context.fill(Path(ellipseIn: coreRect), with: .color(Color.white.opacity(0.80 + 0.20 * strobe)))
-                    } else {
-                        let outerR = cSize.width * 0.24
-                        let outerRect = CGRect(x: cx - outerR, y: cy - outerR, width: outerR * 2, height: outerR * 2)
-                        context.stroke(Path(ellipseIn: outerRect), with: .color(accent), lineWidth: 2.0)
-
-                        let coreR: CGFloat = 4.5 + CGFloat(strobe) * 2.2
-                        let coreRect = CGRect(x: cx - coreR, y: cy - coreR, width: coreR * 2, height: coreR * 2)
-                        context.fill(Path(ellipseIn: coreRect), with: .color(Color.white.opacity(0.9)))
-                    }
-                }
-            }
+            Image(systemName: isAlertMode ? "light.beacon.max.fill" : "bolt.circle.fill")
+                .font(.system(size: size * 0.52, weight: .bold))
+                .foregroundColor(accent)
         }
         .frame(width: size, height: size)
+        .onAppear {
+            withAnimation(.easeInOut(duration: isAlertMode ? 0.65 : 1.2).repeatForever(autoreverses: true)) {
+                pulseOn = true
+            }
+        }
         .allowsHitTesting(false)
     }
 }
 
-/// Cung năng lượng phát sáng hai bên mép trong của nút hành động
 struct ZeroEnergyArcFlank: View {
     let accent: Color
     let pulse: Double
 
     var body: some View {
-        Canvas(opaque: false, rendersAsynchronously: true) { context, size in
+        Canvas(opaque: false, rendersAsynchronously: false) { context, size in
             let cy = size.height * 0.5
             let r1 = size.height * 0.58
             var arc = Path()
             arc.addArc(center: CGPoint(x: r1 + 6, y: cy), radius: r1, startAngle: .degrees(148), endAngle: .degrees(212), clockwise: false)
-            context.stroke(arc, with: .color(accent.opacity(0.55 + 0.40 * pulse)), style: StrokeStyle(lineWidth: 2.0, lineCap: .round))
+            context.stroke(arc, with: .color(accent.opacity(0.75)), style: StrokeStyle(lineWidth: 2.0, lineCap: .round))
         }
         .frame(width: 24)
         .allowsHitTesting(false)
     }
 }
 
-/// Biểu tượng phóng xạ rực sáng chuẩn Hollywood (Tactical / Classic / Quantum)
-struct ZeroRadiationEmblemView: View {
-    let phase: ZeroPowerPhase
-    var size: CGFloat = 54
-    var onlineTheme: ZeroHUDTheme = .classic
-
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 60.0)) { timeline in
-            let t = timeline.date.timeIntervalSinceReferenceDate
-            let angle: Double = {
-                switch phase {
-                case .online:    return t * 24.0
-                case .countdown: return t * 62.0
-                case .lockdown:  return t * 105.0
-                }
-            }()
-            let pulse = 0.5 + 0.5 * sin(t * (phase == .lockdown ? 7.0 : (phase == .countdown ? 4.5 : 2.8)))
-
-            let mainColor: Color = {
-                switch phase {
-                case .online:
-                    switch onlineTheme {
-                    case .classic:  return ZeroTheme.hazardYellow
-                    case .tactical: return ZeroTheme.red
-                    case .quantum:  return ZeroTheme.quantumCyan
-                    }
-                case .countdown: return ZeroTheme.amber
-                case .lockdown:  return ZeroTheme.red
-                }
-            }()
-            let ringColor: Color = {
-                switch phase {
-                case .online:
-                    switch onlineTheme {
-                    case .classic:  return ZeroTheme.green
-                    case .tactical: return ZeroTheme.emberOrange
-                    case .quantum:  return ZeroTheme.quantumPurple
-                    }
-                case .countdown: return ZeroTheme.hazardYellow
-                case .lockdown:  return ZeroTheme.neonRed
-                }
-            }()
-
-            ZStack {
-                Circle()
-                    .fill(
-                        RadialGradient(
-                            gradient: Gradient(colors: [
-                                mainColor.opacity(0.38 + 0.22 * pulse),
-                                ringColor.opacity(0.14),
-                                Color.clear
-                            ]),
-                            center: .center,
-                            startRadius: 2,
-                            endRadius: size * 0.62
-                        )
-                    )
-                    .frame(width: size * 1.18, height: size * 1.18)
-
-                // Outer dashed rotating ring
-                Circle()
-                    .stroke(ringColor.opacity(0.70 + 0.30 * pulse), style: StrokeStyle(lineWidth: 1.3, dash: [6, 3]))
-                    .frame(width: size, height: size)
-                    .rotationEffect(.degrees(-angle * 0.55))
-
-                // Thick inner neon ring
-                Circle()
-                    .fill(Color.black.opacity(0.78))
-                    .frame(width: size * 0.80, height: size * 0.80)
-                    .overlay(
-                        Circle()
-                            .stroke(mainColor, lineWidth: 2.0)
-                    )
-
-                // Glowing trefoil blades
-                Canvas { context, cSize in
-                    let center = CGPoint(x: cSize.width * 0.5, y: cSize.height * 0.5)
-                    let outerR = min(cSize.width, cSize.height) * 0.42
-                    let innerR = min(cSize.width, cSize.height) * 0.16
-
-                    for i in 0..<3 {
-                        let startDeg = Double(i) * 120.0 - 90.0 - 28.0
-                        let endDeg = startDeg + 56.0
-                        var blade = Path()
-                        blade.addArc(center: center, radius: outerR, startAngle: .degrees(startDeg), endAngle: .degrees(endDeg), clockwise: false)
-                        blade.addArc(center: center, radius: innerR, startAngle: .degrees(endDeg), endAngle: .degrees(startDeg), clockwise: true)
-                        blade.closeSubpath()
-                        context.fill(blade, with: .color(mainColor))
-                    }
-
-                    let coreR = min(cSize.width, cSize.height) * 0.11
-                    context.fill(
-                        Path(ellipseIn: CGRect(x: center.x - coreR, y: center.y - coreR, width: coreR * 2, height: coreR * 2)),
-                        with: .color(mainColor)
-                    )
-                }
-                .frame(width: size * 0.76, height: size * 0.76)
-                .rotationEffect(.degrees(angle))
-            }
-            .shadow(color: mainColor.opacity(0.62), radius: 9)
-        }
-        .frame(width: size, height: size)
-    }
-}
-
-/// Lưới sóng nhịp tim ECG giữ tương thích
 struct ZeroECGWaveformView: View {
     let phase: ZeroPowerPhase
     var width: CGFloat = 60
     var height: CGFloat = 40
-    var onlineTheme: ZeroHUDTheme = .classic
+    var onlineTheme: ZeroHUDTheme = .tactical
 
     var body: some View {
         let waveColor: Color = {
             switch phase {
-            case .online:
-                switch onlineTheme {
-                case .classic:  return ZeroTheme.green
-                case .tactical: return ZeroTheme.red
-                case .quantum:  return ZeroTheme.quantumCyan
-                }
+            case .online:    return ZeroTheme.green
             case .countdown: return ZeroTheme.amber
             case .lockdown:  return ZeroTheme.red
             }
         }()
-        ZeroFullWidthECGView(
-            phase: phase,
-            waveColor: waveColor,
-            secondaryColor: onlineTheme == .quantum ? ZeroTheme.quantumPurple : waveColor,
-            height: height,
-            isQuantumSine: onlineTheme == .quantum
-        )
-        .frame(width: width)
+        ZeroFullWidthECGView(phase: phase, waveColor: waveColor, height: height)
+            .frame(width: width)
     }
 }

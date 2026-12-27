@@ -105,9 +105,9 @@ struct ZeroPowerControlView: View {
                 secondary: palette.secondaryBracketColor,
                 cut: theme.chamferSize,
                 lineWidth: 1.4,
-                showLeftPillar: false,
-                glowStrength: 0.36,
-                showCornerTicks: true
+                showInnerBevel: true,
+                showSidePillars: false,
+                showNotchBars: true
             )
         )
         .sheet(isPresented: $showEditNoticeSheet) {
@@ -121,11 +121,7 @@ struct ZeroPowerControlView: View {
     private func topBarStripeColor(theme: ZeroHUDTheme) -> Color {
         if store.powerPhase == .lockdown { return ZeroTheme.red }
         if store.powerPhase == .countdown { return ZeroTheme.hazardYellow }
-        switch theme {
-        case .classic:  return ZeroTheme.hazardYellow
-        case .tactical: return ZeroTheme.hazardYellow
-        case .quantum:  return ZeroTheme.quantumCyan.opacity(0.85)
-        }
+        return ZeroTheme.hazardYellow
     }
 
     private func headerAccentColor(palette: ZeroHUDPalette) -> Color {
@@ -142,11 +138,7 @@ struct ZeroPowerControlView: View {
         let accent: Color = {
             switch phase {
             case .online:
-                switch theme {
-                case .classic:  return ZeroTheme.green
-                case .tactical: return ZeroTheme.hazardYellow
-                case .quantum:  return ZeroTheme.quantumCyan
-                }
+                return ZeroTheme.green
             case .countdown: return ZeroTheme.amber
             case .lockdown:  return ZeroTheme.red
             }
@@ -154,11 +146,7 @@ struct ZeroPowerControlView: View {
         let barAccent: Color = {
             switch phase {
             case .online:
-                switch theme {
-                case .classic:  return ZeroTheme.neonGreen
-                case .tactical: return ZeroTheme.red
-                case .quantum:  return ZeroTheme.quantumPurple
-                }
+                return ZeroTheme.neonGreen
             case .countdown: return ZeroTheme.hazardYellow
             case .lockdown:  return ZeroTheme.neonRed
             }
@@ -209,13 +197,7 @@ struct ZeroPowerControlView: View {
                     isFastPulse: phase != .online
                 )
 
-                if phase == .online && theme == .quantum {
-                    ZeroQuantumCircuitOverlay(
-                        primaryColor: ZeroTheme.quantumCyan,
-                        secondaryColor: ZeroTheme.quantumPurple,
-                        opacity: 0.24
-                    )
-                }
+
 
                 VStack(spacing: 5) {
                     HStack {

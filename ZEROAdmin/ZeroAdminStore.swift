@@ -26,10 +26,7 @@ struct ZeroMenuModule: Identifiable {
 final class ZeroAdminStore: ObservableObject {
     let appVersion = "v1.4.0"
 
-    private static let themeDefaultsKey = "zero_admin_hud_theme_v140"
-
-    // Multi-Theme HUD Engine (CLASSIC / TACTICAL / QUANTUM) — lưu UserDefaults
-    @Published var currentTheme: ZeroHUDTheme = .classic
+    @Published var currentTheme: ZeroHUDTheme = .tactical
 
     @Published var serverURL: String = ""
     @Published var connectionState: ServerConnectionState = .unconfigured
@@ -39,7 +36,7 @@ final class ZeroAdminStore: ObservableObject {
     @Published var activeSection: ZeroActiveSection = .menu
     @Published var toastMessage: String? = nil
 
-    // Chỉ số thật từ Server (nil khi chưa cấu hình — tuyệt đối không ghi cứng URL/Key)
+    // Live metrics from server (nil when unconfigured — never hardcoded)
     @Published var pingMs: Int? = nil
     @Published var onlineCount: Int? = nil
     @Published var accountCount: Int? = nil
@@ -50,11 +47,11 @@ final class ZeroAdminStore: ObservableObject {
     @Published var databaseName: String? = nil
     @Published var uptimeText: String? = nil
 
-    // [03] Danh sách tài khoản (Identity Vault)
+    // [03] Identity Vault accounts
     @Published var accounts: [ZeroAccount] = ZeroAccount.sampleAccounts
     @Published var expandedAccountID: UUID? = nil
 
-    // [01] Điều khiển Bật/Tắt Server 3 pha (CORE ONLINE / KILLSWITCH ARMED / SEV-1 BLACKOUT)
+    // [01] Core Power & Emergency Killswitch (3-phase)
     @Published var powerPhase: ZeroPowerPhase = .online
     @Published var selectedGracePreset: ZeroGracePreset = .fiveMin
     @Published var selectedMaintenanceDuration: ZeroMaintenanceDuration = .thirtyMin
@@ -62,7 +59,7 @@ final class ZeroAdminStore: ObservableObject {
     @Published var graceRemainingSeconds: Int = 300
     @Published var maintenanceRemainingSeconds: Int = 1800
 
-    // Chọn mẫu & tùy biến khung thông báo VIP gửi App khách
+    // VIP Broadcast templates
     @Published var selectedNoticeTemplate: ZeroNoticeTemplate = .vipGold
     @Published var customNoticeHeadlines: [ZeroNoticeTemplate: String] = [:]
     @Published var customNoticeBodies: [ZeroNoticeTemplate: String] = [:]
@@ -73,78 +70,22 @@ final class ZeroAdminStore: ObservableObject {
     private var powerTimerTask: Task<Void, Never>? = nil
 
     let modules: [ZeroMenuModule] = [
-        ZeroMenuModule(
-            id: "power",
-            code: "01",
-            title: "CORE POWER & KILLSWITCH",
-            systemIcon: "power",
-            accentColor: ZeroTheme.green
-        ),
-        ZeroMenuModule(
-            id: "monitor",
-            code: "02",
-            title: "GIÁM SÁT & TIẾN ĐỘ ĐƠN CHẠY",
-            systemIcon: "chart.xyaxis.line",
-            accentColor: ZeroTheme.cyan
-        ),
-        ZeroMenuModule(
-            id: "accounts",
-            code: "03",
-            title: "QUẢN LÝ TÀI KHOẢN",
-            systemIcon: "person.2.fill",
-            accentColor: ZeroTheme.cyan
-        ),
-        ZeroMenuModule(
-            id: "services",
-            code: "04",
-            title: "QUẢN LÝ DỊCH VỤ",
-            systemIcon: "shippingbox.fill",
-            accentColor: ZeroTheme.hazardYellow
-        ),
-        ZeroMenuModule(
-            id: "config",
-            code: "05",
-            title: "CẤU HÌNH SERVER & KEYCHAIN VAULT",
-            systemIcon: "gearshape.2.fill",
-            accentColor: ZeroTheme.cyan
-        ),
-        ZeroMenuModule(
-            id: "updates",
-            code: "06",
-            title: "THÔNG BÁO & PUSH REALTIME",
-            systemIcon: "megaphone.fill",
-            accentColor: ZeroTheme.amber
-        ),
-        ZeroMenuModule(
-            id: "mailbox",
-            code: "07",
-            title: "HỘP THƯ BẢO MẬT",
-            systemIcon: "shield.lefthalf.filled",
-            accentColor: ZeroTheme.slate
-        )
+        ZeroMenuModule(id: "power",    code: "01", title: "CORE POWER & EMERGENCY KILLSWITCH", systemIcon: "power", accentColor: ZeroTheme.red),
+        ZeroMenuModule(id: "monitor",  code: "02", title: "GIÁM SÁT & TIẾN ĐỘ ĐƠN CHẠY",       systemIcon: "chart.xyaxis.line", accentColor: ZeroTheme.hazardYellow),
+        ZeroMenuModule(id: "accounts", code: "03", title: "QUẢN LÝ TÀI KHOẢN",                 systemIcon: "person.2.fill", accentColor: ZeroTheme.hazardYellow),
+        ZeroMenuModule(id: "services", code: "04", title: "QUẢN LÝ DỊCH VỤ",                   systemIcon: "shippingbox.fill", accentColor: ZeroTheme.amber),
+        ZeroMenuModule(id: "config",   code: "05", title: "CẤU HÌNH HỆ THỐNG & CORE VAULT",    systemIcon: "gearshape.2.fill", accentColor: ZeroTheme.emberOrange),
+        ZeroMenuModule(id: "updates",  code: "06", title: "THÔNG BÁO & PUSH REALTIME",         systemIcon: "megaphone.fill", accentColor: ZeroTheme.red),
+        ZeroMenuModule(id: "mailbox",  code: "07", title: "HỘP THƯ BẢO MẬT",                   systemIcon: "shield.lefthalf.filled", accentColor: ZeroTheme.amber)
     ]
 
     init() {
         self.deviceID = ZeroKeychain.persistentDeviceID()
-        if let savedRaw = UserDefaults.standard.string(forKey: Self.themeDefaultsKey),
-           let savedTheme = ZeroHUDTheme(rawValue: savedRaw) {
-            self.currentTheme = savedTheme
-        }
         reloadFromKeychain()
     }
 
     var palette: ZeroHUDPalette {
         ZeroHUDPalette.resolve(theme: currentTheme, phase: powerPhase)
-    }
-
-    func selectTheme(_ theme: ZeroHUDTheme) {
-        guard currentTheme != theme else { return }
-        ZeroHaptics.light()
-        withAnimation(.easeInOut(duration: 0.24)) {
-            currentTheme = theme
-        }
-        UserDefaults.standard.set(theme.rawValue, forKey: Self.themeDefaultsKey)
-        showToast("HUD ENGINE · \(theme.label) MODE")
     }
 
     var isConfigured: Bool {
@@ -161,30 +102,26 @@ final class ZeroAdminStore: ObservableObject {
 
     var statusLabel: String {
         switch powerPhase {
-        case .lockdown:
-            return "SEV-1 BLACKOUT"
-        case .countdown:
-            return "KILLSWITCH ARMED"
+        case .lockdown:  return "SEV-1 BLACKOUT // ALL CLIENTS SEALED"
+        case .countdown: return "KILLSWITCH ARMED // PURGE IN \(ZeroClockFormat.mmss(graceRemainingSeconds))"
         case .online:
             switch connectionState {
-            case .unconfigured: return "CHƯA CẤU HÌNH"
-            case .online:       return "SERVER ONLINE"
-            case .offline:      return "MẤT KẾT NỐI"
-            case .maintenance:  return "SEV-1 BLACKOUT"
+            case .unconfigured: return "TACTICAL CORE // STANDBY · CHƯA CẤU HÌNH"
+            case .online:       return "TACTICAL CORE ONLINE // SYSTEM ARMED"
+            case .offline:      return "TACTICAL CORE // MẤT KẾT NỐI"
+            case .maintenance:  return "SEV-1 BLACKOUT // MAINTENANCE"
             }
         }
     }
 
     var statusColor: Color {
         switch powerPhase {
-        case .lockdown:
-            return ZeroTheme.red
-        case .countdown:
-            return ZeroTheme.hazardYellow
+        case .lockdown:  return ZeroTheme.red
+        case .countdown: return ZeroTheme.hazardYellow
         case .online:
             switch connectionState {
-            case .unconfigured: return ZeroTheme.textMuted
-            case .online:       return palette.primaryAccent
+            case .unconfigured: return ZeroTheme.red
+            case .online:       return ZeroTheme.red
             case .offline:      return ZeroTheme.amber
             case .maintenance:  return ZeroTheme.red
             }
@@ -215,17 +152,9 @@ final class ZeroAdminStore: ObservableObject {
         return custom.isEmpty ? selectedNoticeTemplate.defaultBody : custom
     }
 
-    var totalAccountsCount: Int {
-        accounts.count
-    }
-
-    var onlineAccountsCount: Int {
-        accounts.filter { $0.status == .online }.count
-    }
-
-    var lockedAccountsCount: Int {
-        accounts.filter { $0.status == .locked }.count
-    }
+    var totalAccountsCount: Int { accounts.count }
+    var onlineAccountsCount: Int { accounts.filter { $0.status == .online }.count }
+    var lockedAccountsCount: Int { accounts.filter { $0.status == .locked }.count }
 
     // MARK: - Navigation
     func openModule(id: String) {
@@ -237,17 +166,17 @@ final class ZeroAdminStore: ObservableObject {
     func openModule(_ module: ZeroMenuModule) {
         ZeroHaptics.light()
         if module.id == "accounts" {
-            withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) {
+            withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
                 isDetailExpanded = false
                 activeSection = .accounts
             }
         } else if module.id == "power" {
-            withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) {
+            withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
                 isDetailExpanded = false
                 activeSection = .power
             }
         } else if module.id == "config" {
-            withAnimation(.spring(response: 0.36, dampingFraction: 0.84)) {
+            withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) {
                 isDetailExpanded = true
             }
         } else {
@@ -257,7 +186,7 @@ final class ZeroAdminStore: ObservableObject {
 
     func returnToMenu() {
         ZeroHaptics.light()
-        withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) {
+        withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
             activeSection = .menu
         }
     }
@@ -315,7 +244,7 @@ final class ZeroAdminStore: ObservableObject {
     func startGraceCountdown(seconds: Int) {
         powerTimerTask?.cancel()
         graceRemainingSeconds = max(1, seconds)
-        withAnimation(.spring(response: 0.36, dampingFraction: 0.84)) {
+        withAnimation(.spring(response: 0.34, dampingFraction: 0.85)) {
             powerPhase = .countdown
         }
         ZeroHaptics.warning()
@@ -340,7 +269,7 @@ final class ZeroAdminStore: ObservableObject {
         powerTimerTask?.cancel()
         powerTimerTask = nil
         graceRemainingSeconds = selectedGracePreset.rawValue
-        withAnimation(.spring(response: 0.36, dampingFraction: 0.84)) {
+        withAnimation(.spring(response: 0.34, dampingFraction: 0.85)) {
             powerPhase = .online
         }
         ZeroHaptics.success()
@@ -352,7 +281,7 @@ final class ZeroAdminStore: ObservableObject {
         powerTimerTask = nil
         maintenanceRemainingSeconds = selectedMaintenanceDuration.rawValue
 
-        withAnimation(.spring(response: 0.36, dampingFraction: 0.84)) {
+        withAnimation(.spring(response: 0.34, dampingFraction: 0.85)) {
             powerPhase = .lockdown
         }
         ZeroHaptics.error()
@@ -385,7 +314,7 @@ final class ZeroAdminStore: ObservableObject {
         graceRemainingSeconds = selectedGracePreset.rawValue
         maintenanceRemainingSeconds = selectedMaintenanceDuration.rawValue
 
-        withAnimation(.spring(response: 0.36, dampingFraction: 0.84)) {
+        withAnimation(.spring(response: 0.34, dampingFraction: 0.85)) {
             powerPhase = .online
         }
         ZeroHaptics.success()
@@ -401,14 +330,10 @@ final class ZeroAdminStore: ObservableObject {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         return accounts.filter { acc in
             switch filter {
-            case .all:
-                break
-            case .online:
-                if acc.status != .online { return false }
-            case .locked:
-                if acc.status != .locked { return false }
+            case .all:    break
+            case .online: if acc.status != .online { return false }
+            case .locked: if acc.status != .locked { return false }
             }
-
             guard !trimmed.isEmpty else { return true }
             return acc.uid.lowercased().contains(trimmed)
                 || acc.username.lowercased().contains(trimmed)
@@ -420,12 +345,8 @@ final class ZeroAdminStore: ObservableObject {
 
     func toggleExpandedAccount(_ id: UUID) {
         ZeroHaptics.soft()
-        withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
-            if expandedAccountID == id {
-                expandedAccountID = nil
-            } else {
-                expandedAccountID = id
-            }
+        withAnimation(.spring(response: 0.30, dampingFraction: 0.86)) {
+            expandedAccountID = (expandedAccountID == id) ? nil : id
         }
     }
 
@@ -457,7 +378,7 @@ final class ZeroAdminStore: ObservableObject {
             orders: []
         )
 
-        withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
+        withAnimation(.spring(response: 0.30, dampingFraction: 0.86)) {
             accounts.insert(newAcc, at: 0)
             expandedAccountID = newAcc.id
         }
@@ -483,11 +404,8 @@ final class ZeroAdminStore: ObservableObject {
 
     func adjustBalance(id: UUID, delta: Int, note: String) {
         guard let idx = accounts.firstIndex(where: { $0.id == id }), delta != 0 else { return }
-        let updated = max(0, accounts[idx].balance + delta)
-        accounts[idx].balance = updated
-        if delta > 0 {
-            accounts[idx].totalDeposited += delta
-        }
+        accounts[idx].balance = max(0, accounts[idx].balance + delta)
+        if delta > 0 { accounts[idx].totalDeposited += delta }
         ZeroHaptics.success()
         let prefix = delta > 0 ? "+" : "-"
         let suffix = note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "" : " · \(note.trimmingCharacters(in: .whitespacesAndNewlines))"
@@ -565,7 +483,6 @@ final class ZeroAdminStore: ObservableObject {
         guard !isSyncing else { return }
         ZeroHaptics.light()
         isSyncing = true
-
         Task {
             try? await Task.sleep(nanoseconds: 550_000_000)
             isSyncing = false
