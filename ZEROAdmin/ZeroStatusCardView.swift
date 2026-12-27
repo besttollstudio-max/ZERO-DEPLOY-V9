@@ -1,7 +1,5 @@
 import SwiftUI
 
-/// Card 2: Khung Trạng Thái 2 tầng — chạm để mở / thu gọn CHI TIẾT SERVER.
-/// Tự đổi tông màu cảnh báo khi đang ĐẾM NGƯỢC hoặc BẢO TRÌ SEV-1.
 struct ZeroStatusCardView: View {
     @ObservedObject var store: ZeroAdminStore
 
@@ -25,15 +23,12 @@ struct ZeroStatusCardView: View {
                     } else {
                         Circle()
                             .fill(store.statusColor)
-                            .frame(width: 7, height: 7)
-                            .shadow(
-                                color: dotGlowColor,
-                                radius: 5
-                            )
+                            .frame(width: 7.5, height: 7.5)
+                            .shadow(color: dotGlowColor, radius: 6)
                     }
 
                     Text(store.statusLabel)
-                        .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
+                        .font(.system(size: 11.5, weight: .bold, design: .monospaced))
                         .tracking(0.6)
                         .foregroundColor(statusLabelTextColor)
                         .lineLimit(1)
@@ -48,7 +43,7 @@ struct ZeroStatusCardView: View {
                             Text("·")
                                 .foregroundColor(ZeroTheme.textMuted)
                             Text(pill)
-                                .foregroundColor(store.powerPhase == .lockdown ? ZeroTheme.red : ZeroTheme.amber)
+                                .foregroundColor(store.powerPhase == .lockdown ? ZeroTheme.neonRed : ZeroTheme.amber)
                                 .monospacedDigit()
                         } else if let ping = store.pingMs, store.isConfigured {
                             Text("·")
@@ -120,7 +115,7 @@ struct ZeroStatusCardView: View {
             .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 13, style: .continuous)
-                    .strokeBorder(cardBorderColor, lineWidth: 1)
+                    .strokeBorder(cardBorderColor, lineWidth: 1.1)
             )
             .contentShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
             .onTapGesture {
@@ -134,15 +129,15 @@ struct ZeroStatusCardView: View {
 
     private var dotGlowColor: Color {
         switch store.powerPhase {
-        case .lockdown:  return ZeroTheme.red.opacity(0.75)
-        case .countdown: return ZeroTheme.amber.opacity(0.70)
-        case .online:    return store.connectionState == .online ? ZeroTheme.green.opacity(0.55) : .clear
+        case .lockdown:  return ZeroTheme.red.opacity(0.85)
+        case .countdown: return ZeroTheme.amber.opacity(0.80)
+        case .online:    return store.connectionState == .online ? ZeroTheme.green.opacity(0.60) : .clear
         }
     }
 
     private var statusLabelTextColor: Color {
         switch store.powerPhase {
-        case .lockdown:  return ZeroTheme.red
+        case .lockdown:  return ZeroTheme.neonRed
         case .countdown: return ZeroTheme.amber
         case .online:    return store.isConfigured ? ZeroTheme.textPrimary : ZeroTheme.textMuted
         }
@@ -150,19 +145,19 @@ struct ZeroStatusCardView: View {
 
     private var cardBgColor: Color {
         switch store.powerPhase {
-        case .lockdown:  return Color(red: 26/255, green: 15/255, blue: 19/255)
-        case .countdown: return Color(red: 24/255, green: 21/255, blue: 18/255)
+        case .lockdown:  return Color(red: 30/255, green: 14/255, blue: 18/255)
+        case .countdown: return Color(red: 28/255, green: 22/255, blue: 16/255)
         case .online:    return ZeroTheme.bgInner
         }
     }
 
     private var cardBorderColor: Color {
         if store.isDetailExpanded {
-            return ZeroTheme.cyan.opacity(0.50)
+            return ZeroTheme.cyan.opacity(0.55)
         }
         switch store.powerPhase {
-        case .lockdown:  return ZeroTheme.borderRed.opacity(0.90)
-        case .countdown: return ZeroTheme.borderAmber.opacity(0.85)
+        case .lockdown:  return ZeroTheme.borderRed.opacity(0.95)
+        case .countdown: return ZeroTheme.borderAmber.opacity(0.90)
         case .online:    return ZeroTheme.borderCard
         }
     }
@@ -170,8 +165,8 @@ struct ZeroStatusCardView: View {
     private var handleColor: Color {
         if store.isDetailExpanded { return ZeroTheme.cyan.opacity(0.65) }
         switch store.powerPhase {
-        case .lockdown:  return ZeroTheme.red.opacity(0.55)
-        case .countdown: return ZeroTheme.amber.opacity(0.55)
+        case .lockdown:  return ZeroTheme.red.opacity(0.65)
+        case .countdown: return ZeroTheme.amber.opacity(0.65)
         case .online:    return ZeroTheme.borderCard
         }
     }

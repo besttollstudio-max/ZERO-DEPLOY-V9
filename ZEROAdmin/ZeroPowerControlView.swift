@@ -1,12 +1,6 @@
 import SwiftUI
 
-/// Card 3 (Mục 2: BẬT/TẮT SERVER)
-/// - Dải băng sọc vàng đen chạy viền trên/dưới
-/// - Khung HUD trạng thái lõi (biểu tượng phóng xạ xoay + sóng nhịp tim ECG thật)
-/// - 1 nút hành động đổi theo đúng bối cảnh (Kích hoạt đếm ngược / Hủy đếm ngược / Mở lại Server)
-/// - Thanh trượt khóa an toàn Interlock Slider chống bấm nhầm
-/// - Đếm ngược trước khi khóa (Grace Period: 1p, 2p, 5p, 10p, Bật ngay) + Dự kiến bảo trì + Tự mở lại
-/// - 3 Mẫu khung thông báo VIP cho App khách + Sửa nội dung + Xem trước màn hình khóa khách
+/// Card 3 (Mục 2: CORE KILLSWITCH · BẬT/TẮT SERVER — Cinema HUD Edition)
 struct ZeroPowerControlView: View {
     @ObservedObject var store: ZeroAdminStore
 
@@ -18,20 +12,25 @@ struct ZeroPowerControlView: View {
         VStack(spacing: 0) {
             ZeroHazardStripeBar(
                 height: 7,
-                speed: store.powerPhase == .lockdown ? 36.0 : (store.powerPhase == .countdown ? 28.0 : 18.0)
+                speed: store.powerPhase == .lockdown ? 38.0 : (store.powerPhase == .countdown ? 30.0 : 18.0)
             )
 
             // Header bar
             HStack(spacing: 8) {
                 Image(systemName: "power")
-                    .font(.system(size: 14, weight: .bold))
+                    .font(.system(size: 14, weight: .heavy))
                     .foregroundColor(headerAccentColor)
-                    .shadow(color: headerAccentColor.opacity(0.65), radius: 5)
+                    .shadow(color: headerAccentColor.opacity(0.85), radius: 6)
 
-                Text("BẬT/TẮT SERVER")
-                    .font(.system(size: 12.5, weight: .bold, design: .monospaced))
-                    .tracking(0.6)
-                    .foregroundColor(ZeroTheme.textWhite)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("CORE KILLSWITCH")
+                        .font(.system(size: 12, weight: .heavy, design: .monospaced))
+                        .tracking(0.8)
+                        .foregroundColor(ZeroTheme.textWhite)
+                    Text("BẬT/TẮT SERVER · SEV-1")
+                        .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
+                        .foregroundColor(ZeroTheme.textMuted)
+                }
 
                 Spacer()
 
@@ -57,14 +56,14 @@ struct ZeroPowerControlView: View {
                 .buttonStyle(.plain)
             }
             .padding(.horizontal, 12)
-            .padding(.vertical, 10)
+            .padding(.vertical, 9)
 
             Rectangle()
                 .fill(ZeroTheme.hairline)
                 .frame(height: 1)
 
             ScrollView(.vertical, showsIndicators: false) {
-                VStack(spacing: 11) {
+                VStack(spacing: 12) {
                     reactorStatusBox
 
                     tacticalActionBox
@@ -81,13 +80,14 @@ struct ZeroPowerControlView: View {
 
                     vipNoticeSection
                 }
-                .padding(.horizontal, 11)
-                .padding(.vertical, 11)
+                // Padding rộng rãi để quầng sáng Neon Bloom tỏa tự do không bị cắt mép
+                .padding(.horizontal, 13)
+                .padding(.vertical, 12)
             }
 
             ZeroHazardStripeBar(
                 height: 7,
-                speed: store.powerPhase == .lockdown ? 36.0 : (store.powerPhase == .countdown ? 28.0 : 18.0)
+                speed: store.powerPhase == .lockdown ? 38.0 : (store.powerPhase == .countdown ? 30.0 : 18.0)
             )
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -99,7 +99,7 @@ struct ZeroPowerControlView: View {
                     store.powerPhase == .lockdown
                         ? ZeroTheme.borderRed
                         : (store.powerPhase == .countdown ? ZeroTheme.borderAmber : ZeroTheme.borderCard),
-                    lineWidth: 1
+                    lineWidth: 1.1
                 )
         )
         .sheet(isPresented: $showEditNoticeSheet) {
@@ -118,7 +118,7 @@ struct ZeroPowerControlView: View {
         }
     }
 
-    // MARK: - 1. Khung HUD Trạng Thái Lõi (Ngàm góc + Phóng xạ + Sóng ECG)
+    // MARK: - 1. Khung HUD Lõi Phản Ứng (Viền Đôi Neon + Kính Vân Chéo + Vòng Sóng + Phóng Xạ + ECG)
     private var reactorStatusBox: some View {
         let phase = store.powerPhase
         let accent: Color = {
@@ -128,148 +128,128 @@ struct ZeroPowerControlView: View {
             case .lockdown:  return ZeroTheme.red
             }
         }()
-        let bgFill: Color = {
+        let barAccent: Color = {
             switch phase {
-            case .online:    return Color(red: 13/255, green: 30/255, blue: 26/255)
-            case .countdown: return Color(red: 36/255, green: 26/255, blue: 14/255)
-            case .lockdown:  return Color(red: 38/255, green: 14/255, blue: 18/255)
+            case .online:    return ZeroTheme.neonGreen
+            case .countdown: return ZeroTheme.hazardYellow
+            case .lockdown:  return ZeroTheme.neonRed
             }
         }()
         let titleText: String = {
             switch phase {
-            case .online:    return "HỆ THỐNG ĐANG CHẠY"
-            case .countdown: return "ĐẾM NGƯỢC: \(ZeroClockFormat.mmss(store.graceRemainingSeconds))"
-            case .lockdown:  return "HỆ THỐNG ĐANG BẢO TRÌ"
+            case .online:    return "REACTOR CORE ONLINE"
+            case .countdown: return "LOCKDOWN IN \(ZeroClockFormat.mmss(store.graceRemainingSeconds))"
+            case .lockdown:  return "SYSTEM BLACKOUT"
             }
         }()
         let subText: String = {
             switch phase {
             case .online:
-                return "CORE ACTIVE · CỔNG API ĐANG MỞ"
+                return "ALL NODES ACTIVE · GATEWAY OPEN"
             case .countdown:
-                return "ARMED · SẮP KHÓA TOÀN BỘ APP KHÁCH"
+                return "KILLSWITCH ARMED · CLIENT PURGE PENDING"
             case .lockdown:
                 let rem = store.selectedMaintenanceDuration == .indefinite
-                    ? "VÔ THỜI HẠN"
-                    : "CÒN \(ZeroClockFormat.hhmmss(store.maintenanceRemainingSeconds))"
-                return "SEV-1 LOCKDOWN · \(rem)"
+                    ? "MANUAL OVERRIDE"
+                    : "T-MINUS \(ZeroClockFormat.hhmmss(store.maintenanceRemainingSeconds))"
+                return "SEV-1 SEALED · \(rem)"
             }
         }()
         let microLeft: String = {
             switch phase {
-            case .online:    return "POWER: 100%"
+            case .online:    return "PWR: 100% NOMINAL"
             case .countdown: return "GRACE: ARMED"
-            case .lockdown:  return "POWER: 0% CUT"
+            case .lockdown:  return "PWR: 0% SEVERED"
             }
         }()
         let microRight: String = {
             switch phase {
-            case .online:    return "CORE: LIVE"
-            case .countdown: return "SYNC: PUSH"
-            case .lockdown:  return "CLIENT: LOCKED"
+            case .online:    return "ACCESS: OPEN"
+            case .countdown: return "SYNC: BROADCAST"
+            case .lockdown:  return "CLIENTS: SEALED"
             }
         }()
 
-        return ZStack {
-            // Nền kính tối
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(bgFill)
+        return TimelineView(.animation(minimumInterval: 1.0 / 20.0)) { timeline in
+            let pulse = 0.5 + 0.5 * sin(timeline.date.timeIntervalSinceReferenceDate * (phase == .online ? 2.8 : 5.5))
 
-            // Vạch sọc cảnh báo mảnh hai bên mép
-            HStack {
-                ZeroEdgeHazardTicks(color: accent.opacity(0.28), width: 6)
-                    .padding(.vertical, 12)
-                Spacer()
-                ZeroEdgeHazardTicks(color: accent.opacity(0.28), width: 6)
-                    .padding(.vertical, 12)
-            }
-            .padding(.horizontal, 4)
+            ZStack {
+                ZeroCinemaHUDGlassLayer(
+                    accent: accent,
+                    secondaryAccent: barAccent,
+                    waveOriginX: 0.16,
+                    isFastPulse: phase != .online
+                )
 
-            // Thanh sáng nhấn giữa cạnh trên & cạnh dưới
-            VStack {
-                Capsule()
-                    .fill(accent)
-                    .frame(width: 96, height: 2.2)
-                    .shadow(color: accent.opacity(0.8), radius: 4)
-                Spacer()
-                Capsule()
-                    .fill(accent.opacity(0.85))
-                    .frame(width: 72, height: 2.0)
-            }
-            .padding(.vertical, 1)
-
-            // Ngàm góc HUD
-            ZeroHUDCornerBrackets(color: accent.opacity(0.85), length: 10, lineWidth: 1.4, inset: 6)
-
-            // Nội dung chính
-            VStack(spacing: 4) {
-                HStack {
-                    Text(microLeft)
-                        .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
-                        .foregroundColor(accent.opacity(0.75))
-                    Spacer()
-                    Text(microRight)
-                        .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
-                        .foregroundColor(accent.opacity(0.75))
-                }
-                .padding(.horizontal, 14)
-
-                HStack(spacing: 10) {
-                    ZeroRadiationEmblemView(phase: phase, size: 46)
-
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(titleText)
-                            .font(.system(size: 12.5, weight: .bold, design: .monospaced))
-                            .foregroundColor(accent)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.82)
-                            .monospacedDigit()
-
-                        Text(subText)
-                            .font(.system(size: 9.5, weight: .medium, design: .monospaced))
-                            .foregroundColor(ZeroTheme.textSecondary)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.78)
-                            .monospacedDigit()
+                VStack(spacing: 5) {
+                    HStack {
+                        Text(microLeft)
+                            .font(.system(size: 8.2, weight: .bold, design: .monospaced))
+                            .foregroundColor(barAccent.opacity(0.82))
+                        Spacer()
+                        Text(microRight)
+                            .font(.system(size: 8.2, weight: .bold, design: .monospaced))
+                            .foregroundColor(barAccent.opacity(0.82))
                     }
+                    .padding(.horizontal, 18)
 
-                    Spacer(minLength: 4)
+                    HStack(spacing: 10) {
+                        ZeroRadiationEmblemView(phase: phase, size: 46)
 
-                    ZeroECGWaveformView(phase: phase)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(titleText)
+                                .font(.system(size: 12.5, weight: .heavy, design: .monospaced))
+                                .foregroundColor(barAccent)
+                                .shadow(color: accent.opacity(0.75), radius: 5)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.78)
+                                .monospacedDigit()
+
+                            Text(subText)
+                                .font(.system(size: 9.2, weight: .semibold, design: .monospaced))
+                                .foregroundColor(ZeroTheme.textPrimary.opacity(0.86))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.75)
+                                .monospacedDigit()
+                        }
+
+                        Spacer(minLength: 4)
+
+                        ZeroECGWaveformView(phase: phase)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 4)
                 }
-                .padding(.horizontal, 14)
-                .padding(.bottom, 4)
+                .padding(.vertical, 10)
             }
-            .padding(.vertical, 8)
+            .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+            .overlay(
+                ZeroDoubleNeonBezelOverlay(accent: accent, barAccent: barAccent, pulse: pulse)
+            )
+            .shadow(color: accent.opacity(0.22 + 0.18 * pulse), radius: 11)
+            .shadow(color: accent.opacity(0.32), radius: 3)
         }
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(accent.opacity(0.85), lineWidth: 1.3)
-        )
-        .shadow(color: accent.opacity(0.24), radius: 10)
     }
 
-    // MARK: - 2. Nút Hành Động Đơn Đổi Theo Đúng Bối Cảnh
+    // MARK: - 2. Nút Hành Động Chiến Thuật Đơn (Còi Đèn Báo Động + Cung Năng Lượng + Chữ Tiếng Anh Hầm Hố)
     private var tacticalActionBox: some View {
         let phase = store.powerPhase
         let isReopen = (phase == .lockdown)
         let isCountdown = (phase == .countdown)
 
         let accent: Color = isReopen ? ZeroTheme.green : (isCountdown ? ZeroTheme.amber : ZeroTheme.red)
-        let bgFill: Color = isReopen
-            ? Color(red: 14/255, green: 34/255, blue: 26/255)
-            : (isCountdown ? Color(red: 40/255, green: 28/255, blue: 14/255) : Color(red: 42/255, green: 14/255, blue: 18/255))
+        let barAccent: Color = isReopen ? ZeroTheme.neonGreen : (isCountdown ? ZeroTheme.hazardYellow : ZeroTheme.amber)
 
         let mainTitle: String = {
             switch phase {
             case .online:
                 return store.selectedGracePreset == .immediate
-                    ? "TẮT KHẨN CẤP SERVER"
-                    : "KÍCH HOẠT BẢO TRÌ SAU ĐẾM NGƯỢC"
+                    ? "ENGAGE SEV-1 BLACKOUT"
+                    : "INITIATE LOCKDOWN SEQUENCE"
             case .countdown:
-                return "HỦY ĐẾM NGƯỢC · GIỮ SERVER CHẠY"
+                return "ABORT SHUTDOWN SEQUENCE"
             case .lockdown:
-                return "MỞ LẠI SERVER NGAY"
+                return "RESTORE REACTOR CORE"
             }
         }()
 
@@ -277,20 +257,20 @@ struct ZeroPowerControlView: View {
             switch phase {
             case .online:
                 return store.selectedGracePreset == .immediate
-                    ? "[ HỆ THỐNG ĐANG ONLINE · TRƯỢT ĐỂ NGẮT NGAY ]"
-                    : "[ ĐẾM NGƯỢC \(store.selectedGracePreset.label.uppercased()) TRƯỚC KHI KHÓA APP KHÁCH ]"
+                    ? "[ INSTANT PURGE · SEVER ALL CLIENT ACCESS ]"
+                    : "[ T-MINUS \(store.selectedGracePreset.label.uppercased()) · CLIENT ACCESS WILL BE SEALED ]"
             case .countdown:
-                return "[ ĐANG PHÁT CẢNH BÁO · CÒN \(ZeroClockFormat.mmss(store.graceRemainingSeconds)) ĐỂ HỦY ]"
+                return "[ KILLSWITCH LIVE · \(ZeroClockFormat.mmss(store.graceRemainingSeconds)) TO TOTAL LOCKOUT ]"
             case .lockdown:
-                return "[ APP KHÁCH ĐANG BỊ KHÓA · TRƯỢT ĐỂ MỞ LẠI ]"
+                return "[ ALL CLIENT APPS SEALED · HTTP 503 LOCKED ]"
             }
         }()
 
         let line2: String = {
             switch phase {
-            case .online:    return "[ COUNTDOWN TO SEV-1 SHUTDOWN · ARMED ]"
-            case .countdown: return "[ BẤM ĐÂY ĐỂ HỦY HOẶC TRƯỢT ĐỂ KHÓA NGAY ]"
-            case .lockdown:  return "[ RESTORE CORE PROTOCOL · READY ]"
+            case .online:    return "[ PROTOCOL: OMEGA KILLSWITCH · ARMED ]"
+            case .countdown: return "[ TAP TO ABORT · SLIDE BELOW TO FORCE NOW ]"
+            case .lockdown:  return "[ OVERRIDE PROTOCOL: REIGNITE CORE · READY ]"
             }
         }()
 
@@ -298,85 +278,79 @@ struct ZeroPowerControlView: View {
             switch phase {
             case .online:    return "exclamationmark.triangle.fill"
             case .countdown: return "xmark.shield.fill"
-            case .lockdown:  return "power.circle.fill"
+            case .lockdown:  return "bolt.shield.fill"
             }
         }()
 
         return Button {
             handleActionBoxTap()
         } label: {
-            TimelineView(.animation(minimumInterval: 1.0 / 16.0)) { timeline in
-                let pulse = 0.45 + 0.55 * sin(timeline.date.timeIntervalSinceReferenceDate * 4.5)
+            TimelineView(.animation(minimumInterval: 1.0 / 24.0)) { timeline in
+                let pulse = 0.5 + 0.5 * sin(timeline.date.timeIntervalSinceReferenceDate * (isReopen ? 3.4 : 5.4))
 
                 ZStack {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(bgFill)
+                    ZeroCinemaHUDGlassLayer(
+                        accent: accent,
+                        secondaryAccent: barAccent,
+                        waveOriginX: 0.87,
+                        isFastPulse: !isReopen
+                    )
 
+                    // Cung năng lượng sáng bên mép trái
                     HStack {
-                        ZeroEdgeHazardTicks(color: accent.opacity(0.42), width: 6)
-                            .padding(.vertical, 12)
+                        ZeroEnergyArcFlank(accent: barAccent, pulse: pulse)
+                            .padding(.leading, 8)
                         Spacer()
-                        ZeroEdgeHazardTicks(color: accent.opacity(0.42), width: 6)
-                            .padding(.vertical, 12)
                     }
-                    .padding(.horizontal, 4)
 
-                    VStack {
-                        Capsule()
-                            .fill(phase == .online ? ZeroTheme.amber : accent)
-                            .frame(width: 84, height: 2.2)
-                        Spacer()
-                        Capsule()
-                            .fill(accent.opacity(0.85))
-                            .frame(width: 68, height: 2.0)
-                    }
-                    .padding(.vertical, 1)
+                    // Nội dung chữ chiến thuật ở trung tâm + Còi đèn báo động bên phải
+                    HStack(spacing: 6) {
+                        VStack(alignment: .center, spacing: 4.5) {
+                            HStack(spacing: 6) {
+                                Image(systemName: iconName)
+                                    .font(.system(size: 12.5, weight: .heavy))
+                                    .foregroundColor(isReopen ? ZeroTheme.neonGreen : accent)
+                                    .shadow(color: accent.opacity(0.9), radius: 4)
 
-                    ZeroHUDCornerBrackets(color: accent.opacity(0.85), length: 10, lineWidth: 1.4, inset: 6)
+                                Text(mainTitle)
+                                    .font(.system(size: 12, weight: .heavy, design: .monospaced))
+                                    .foregroundColor(ZeroTheme.textWhite)
+                                    .shadow(color: accent.opacity(0.6), radius: 4)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.72)
+                            }
 
-                    VStack(spacing: 5) {
-                        HStack(spacing: 7) {
-                            Image(systemName: iconName)
-                                .font(.system(size: 13, weight: .bold))
-                                .foregroundColor(accent)
-                            Text(mainTitle)
-                                .font(.system(size: 12.5, weight: .heavy, design: .monospaced))
-                                .foregroundColor(ZeroTheme.textWhite)
+                            Text(line1)
+                                .font(.system(size: 8.8, weight: .bold, design: .monospaced))
+                                .foregroundColor(isReopen ? ZeroTheme.neonGreen : ZeroTheme.neonRed)
                                 .lineLimit(1)
-                                .minimumScaleFactor(0.78)
+                                .minimumScaleFactor(0.68)
+                                .monospacedDigit()
+
+                            Text(line2)
+                                .font(.system(size: 8.2, weight: .semibold, design: .monospaced))
+                                .foregroundColor(ZeroTheme.textSecondary.opacity(0.85))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.68)
                         }
+                        .frame(maxWidth: .infinity)
+                        .padding(.leading, 22)
 
-                        Text(line1)
-                            .font(.system(size: 9.2, weight: .semibold, design: .monospaced))
-                            .foregroundColor(accent.opacity(0.92))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.75)
-                            .monospacedDigit()
-
-                        Text(line2)
-                            .font(.system(size: 8.8, weight: .medium, design: .monospaced))
-                            .foregroundColor(ZeroTheme.textMuted)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.75)
+                        ZeroSirenBeaconView(
+                            accent: accent,
+                            isAlertMode: !isReopen,
+                            size: 46
+                        )
+                        .padding(.trailing, 10)
                     }
-                    .padding(.horizontal, 18)
                     .padding(.vertical, 14)
-
-                    // Chấm beacon báo động nhấp nháy ở góc phải
-                    HStack {
-                        Spacer()
-                        Circle()
-                            .fill(accent.opacity(pulse))
-                            .frame(width: 8, height: 8)
-                            .shadow(color: accent.opacity(0.9 * pulse), radius: 5)
-                            .padding(.trailing, 14)
-                    }
                 }
+                .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
                 .overlay(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .strokeBorder(accent.opacity(0.88), lineWidth: 1.4)
+                    ZeroDoubleNeonBezelOverlay(accent: accent, barAccent: barAccent, pulse: pulse)
                 )
-                .shadow(color: accent.opacity(0.26 * pulse), radius: 10)
+                .shadow(color: accent.opacity(0.28 + 0.22 * pulse), radius: 12)
+                .shadow(color: accent.opacity(0.35), radius: 3)
             }
         }
         .buttonStyle(.plain)
@@ -394,36 +368,35 @@ struct ZeroPowerControlView: View {
         let parts = ZeroClockFormat.spacedHHMMSS(displaySeconds)
         let clockCaption: String = {
             switch store.powerPhase {
-            case .online:    return "THỜI GIAN CHỜ TRƯỚC KHI KHÓA"
-            case .countdown: return "ĐANG ĐẾM NGƯỢC ĐẾN LÚC KHÓA"
+            case .online:    return "T-MINUS BEFORE CLIENT LOCKOUT"
+            case .countdown: return "TERMINATING ALL CLIENT ACCESS IN"
             case .lockdown:
                 return store.selectedMaintenanceDuration == .indefinite
-                    ? "BẢO TRÌ VÔ THỜI HẠN"
-                    : "THỜI GIAN BẢO TRÌ CÒN LẠI"
+                    ? "INDEFINITE BLACKOUT · MANUAL OVERRIDE"
+                    : "BLACKOUT DURATION REMAINING"
             }
         }()
         let clockColor: Color = {
             switch store.powerPhase {
             case .online:    return ZeroTheme.amber
             case .countdown: return ZeroTheme.amber
-            case .lockdown:  return ZeroTheme.red
+            case .lockdown:  return ZeroTheme.neonRed
             }
         }()
 
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
                 Image(systemName: "timer")
-                    .font(.system(size: 11.5, weight: .semibold))
+                    .font(.system(size: 11.5, weight: .bold))
                     .foregroundColor(ZeroTheme.amber)
-                Text("ĐẾM NGƯỢC ĐẾN LÚC BẮT ĐẦU BẢO TRÌ")
-                    .font(.system(size: 10.5, weight: .bold, design: .monospaced))
-                    .tracking(0.4)
+                Text("SHUTDOWN TIMER (GRACE PERIOD)")
+                    .font(.system(size: 10.2, weight: .bold, design: .monospaced))
+                    .tracking(0.5)
                     .foregroundColor(ZeroTheme.amber)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.82)
+                    .minimumScaleFactor(0.8)
             }
 
-            // 5 nút chọn nhanh Grace Period
             HStack(spacing: 5) {
                 ForEach(ZeroGracePreset.allCases) { preset in
                     let isSelected = store.selectedGracePreset == preset
@@ -432,15 +405,15 @@ struct ZeroPowerControlView: View {
                     } label: {
                         HStack(spacing: 2) {
                             Text(preset.label)
-                                .font(.system(size: 10.5, weight: isSelected ? .bold : .medium, design: .monospaced))
+                                .font(.system(size: 10.2, weight: isSelected ? .heavy : .medium, design: .monospaced))
                             if preset.isRecommended && isSelected {
                                 Image(systemName: "star.fill")
-                                    .font(.system(size: 8))
+                                    .font(.system(size: 7.5))
                             }
                         }
                         .foregroundColor(isSelected ? ZeroTheme.amber : ZeroTheme.textSecondary)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.75)
+                        .minimumScaleFactor(0.72)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 7)
                         .padding(.horizontal, 3)
@@ -448,36 +421,37 @@ struct ZeroPowerControlView: View {
                         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                         .overlay(
                             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .strokeBorder(isSelected ? ZeroTheme.amber.opacity(0.9) : ZeroTheme.borderRow, lineWidth: 1)
+                                .strokeBorder(isSelected ? ZeroTheme.amber : ZeroTheme.borderRow, lineWidth: isSelected ? 1.2 : 1)
                         )
+                        .shadow(color: isSelected ? ZeroTheme.amber.opacity(0.28) : .clear, radius: 5)
                     }
                     .buttonStyle(.plain)
                     .disabled(store.powerPhase != .online)
-                    .opacity(store.powerPhase == .online ? 1.0 : 0.55)
+                    .opacity(store.powerPhase == .online ? 1.0 : 0.52)
                 }
             }
 
-            // Đồng hồ LED + Cột Dự kiến bảo trì / Tự mở lại
             HStack(spacing: 10) {
                 VStack(spacing: 3) {
                     if store.powerPhase == .lockdown && store.selectedMaintenanceDuration == .indefinite {
                         Text("[  ∞  :  ∞  ]")
-                            .font(.system(size: 17, weight: .bold, design: .monospaced))
-                            .foregroundColor(ZeroTheme.red)
+                            .font(.system(size: 17, weight: .heavy, design: .monospaced))
+                            .foregroundColor(ZeroTheme.neonRed)
                     } else {
                         Text("[ \(parts.h) : \(parts.m) : \(parts.s) ]")
-                            .font(.system(size: 16.5, weight: .bold, design: .monospaced))
+                            .font(.system(size: 16.5, weight: .heavy, design: .monospaced))
                             .foregroundColor(clockColor)
+                            .shadow(color: clockColor.opacity(0.45), radius: 5)
                             .monospacedDigit()
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
                     }
 
                     Text(clockCaption)
-                        .font(.system(size: 8.3, weight: .medium, design: .monospaced))
+                        .font(.system(size: 8.0, weight: .semibold, design: .monospaced))
                         .foregroundColor(ZeroTheme.textMuted)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.75)
+                        .minimumScaleFactor(0.72)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 9)
@@ -487,8 +461,8 @@ struct ZeroPowerControlView: View {
                 .overlay(
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
                         .strokeBorder(
-                            store.powerPhase == .online ? ZeroTheme.borderRow : clockColor.opacity(0.7),
-                            lineWidth: 1
+                            store.powerPhase == .online ? ZeroTheme.borderRow : clockColor.opacity(0.75),
+                            lineWidth: 1.1
                         )
                 )
 
@@ -497,18 +471,18 @@ struct ZeroPowerControlView: View {
                         store.cycleMaintenanceDuration()
                     } label: {
                         HStack(spacing: 4) {
-                            Text("Dự kiến:")
-                                .font(.system(size: 10, design: .monospaced))
+                            Text("ETA:")
+                                .font(.system(size: 10, weight: .semibold, design: .monospaced))
                                 .foregroundColor(ZeroTheme.textMuted)
                             Text(store.selectedMaintenanceDuration.shortLabel)
                                 .font(.system(size: 10.5, weight: .bold, design: .monospaced))
                                 .foregroundColor(ZeroTheme.cyan)
                             Image(systemName: "arrow.triangle.2.circlepath")
                                 .font(.system(size: 9))
-                                .foregroundColor(ZeroTheme.cyan.opacity(0.8))
+                                .foregroundColor(ZeroTheme.cyan.opacity(0.85))
                         }
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 5)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 5.5)
                         .background(ZeroTheme.bgRow)
                         .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
                         .overlay(
@@ -519,8 +493,8 @@ struct ZeroPowerControlView: View {
                     .buttonStyle(.plain)
 
                     HStack(spacing: 6) {
-                        Text("Tự mở lại")
-                            .font(.system(size: 10, weight: .medium, design: .monospaced))
+                        Text("Auto-Open")
+                            .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
                             .foregroundColor(ZeroTheme.textSecondary)
                         Toggle("", isOn: $store.autoReopenOnFinish)
                             .labelsHidden()
@@ -533,25 +507,25 @@ struct ZeroPowerControlView: View {
         }
     }
 
-    // MARK: - 4. Chọn Mẫu Khung Thông Báo Bảo Trì VIP (3 Kiểu Khung)
+    // MARK: - 4. Chọn Mẫu Khung Thông Báo Bảo Trì VIP (3 Kiểu Khung HUD)
     private var vipNoticeSection: some View {
         let tpl = store.selectedNoticeTemplate
         let countdownText = store.powerPhase == .countdown
             ? ZeroClockFormat.mmss(store.graceRemainingSeconds)
-            : (store.selectedGracePreset == .immediate ? "NGAY LẬP TỨC" : ZeroClockFormat.mmss(store.selectedGracePreset.rawValue))
+            : (store.selectedGracePreset == .immediate ? "INSTANT" : ZeroClockFormat.mmss(store.selectedGracePreset.rawValue))
 
         return VStack(alignment: .leading, spacing: 8) {
             HStack {
                 HStack(spacing: 6) {
-                    Image(systemName: "envelope.badge.shield.half.filled")
-                        .font(.system(size: 11.5, weight: .semibold))
+                    Image(systemName: "antenna.radiowaves.left.and.right")
+                        .font(.system(size: 11.5, weight: .bold))
                         .foregroundColor(tpl.accentColor)
-                    Text("MẪU THÔNG BÁO BẢO TRÌ (VIP)")
-                        .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                    Text("CLIENT LOCKOUT BROADCAST")
+                        .font(.system(size: 10.2, weight: .bold, design: .monospaced))
                         .tracking(0.4)
                         .foregroundColor(tpl.accentColor)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                        .minimumScaleFactor(0.78)
                 }
 
                 Spacer()
@@ -563,83 +537,86 @@ struct ZeroPowerControlView: View {
                     HStack(spacing: 4) {
                         Image(systemName: "eye.fill")
                             .font(.system(size: 9.5))
-                        Text("Xem trước")
-                            .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                        Text("Preview")
+                            .font(.system(size: 10, weight: .bold, design: .monospaced))
                     }
                     .foregroundColor(ZeroTheme.cyan)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
+                    .padding(.horizontal, 8.5)
+                    .padding(.vertical, 4.5)
                     .background(ZeroTheme.badgeCyanBg)
                     .clipShape(Capsule())
                     .overlay(
                         Capsule()
-                            .strokeBorder(ZeroTheme.borderCyan.opacity(0.8), lineWidth: 1)
+                            .strokeBorder(ZeroTheme.borderCyan, lineWidth: 1)
                     )
                 }
                 .buttonStyle(.plain)
             }
 
-            // 3 Tab chọn mẫu khung
             HStack(spacing: 5) {
                 ForEach(ZeroNoticeTemplate.allCases) { item in
                     let isSelected = store.selectedNoticeTemplate == item
                     Button {
                         store.selectNoticeTemplate(item)
                     } label: {
-                        HStack(spacing: 3) {
+                        HStack(spacing: 4) {
                             Image(systemName: item.tabIcon)
-                                .font(.system(size: 9, weight: .semibold))
+                                .font(.system(size: 9.5, weight: .bold))
                             Text(item.tabTitle)
-                                .font(.system(size: 9.2, weight: isSelected ? .bold : .medium, design: .monospaced))
+                                .font(.system(size: 9.5, weight: isSelected ? .heavy : .medium, design: .monospaced))
                                 .lineLimit(1)
-                                .minimumScaleFactor(0.7)
+                                .minimumScaleFactor(0.75)
                         }
                         .foregroundColor(isSelected ? item.accentColor : ZeroTheme.textMuted)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 7)
+                        .padding(.vertical, 7.5)
                         .padding(.horizontal, 4)
                         .background(isSelected ? item.bgTint : ZeroTheme.bgRow)
                         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                         .overlay(
                             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .strokeBorder(isSelected ? item.accentColor.opacity(0.9) : ZeroTheme.borderRow, lineWidth: 1)
+                                .strokeBorder(isSelected ? item.accentColor : ZeroTheme.borderRow, lineWidth: isSelected ? 1.2 : 1)
                         )
+                        .shadow(color: isSelected ? item.accentColor.opacity(0.24) : .clear, radius: 5)
                     }
                     .buttonStyle(.plain)
                 }
             }
 
-            // Khung hiển thị thông báo VIP theo đúng style đã chọn
+            // Khung HUD hiển thị nội dung broadcast
             ZStack {
-                RoundedRectangle(cornerRadius: 11, style: .continuous)
-                    .fill(tpl.bgTint)
+                ZeroCinemaHUDGlassLayer(
+                    accent: tpl.accentColor,
+                    secondaryAccent: tpl.accentColor,
+                    waveOriginX: 0.12,
+                    isFastPulse: tpl == .sevEmergency
+                )
 
                 if tpl == .sevEmergency {
                     VStack {
-                        ZeroHazardStripeBar(height: 4, speed: 16, isAnimated: true)
+                        ZeroHazardStripeBar(height: 4, speed: 18, isAnimated: true)
                         Spacer()
-                        ZeroHazardStripeBar(height: 4, speed: 16, isAnimated: true)
+                        ZeroHazardStripeBar(height: 4, speed: 18, isAnimated: true)
                     }
-                    .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
                 }
 
-                ZeroHUDCornerBrackets(color: tpl.accentColor, length: 9, lineWidth: 1.5, inset: 5)
+                ZeroHUDCornerBrackets(color: tpl.accentColor, length: 9, lineWidth: 1.6, inset: 5)
 
                 VStack(alignment: .leading, spacing: 6) {
-                    HStack(alignment: .top, spacing: 6) {
+                    HStack(alignment: .center, spacing: 6) {
                         Image(systemName: tpl == .sevEmergency ? "exclamationmark.octagon.fill" : (tpl == .vipGold ? "bell.badge.fill" : "bolt.horizontal.circle.fill"))
                             .font(.system(size: 12, weight: .bold))
                             .foregroundColor(tpl.accentColor)
 
                         Text(
                             store.powerPhase == .lockdown
-                                ? "HỆ THỐNG ĐANG KHÓA BẢO TRÌ SEV-1"
-                                : "HỆ THỐNG SẼ TẠM KHÓA SAU: \(countdownText)"
+                                ? "ACCESS SEALED · SEV-1 BLACKOUT"
+                                : "WARNING · CLIENT LOCKOUT IN \(countdownText)"
                         )
-                        .font(.system(size: 10.5, weight: .heavy, design: .monospaced))
+                        .font(.system(size: 10.2, weight: .heavy, design: .monospaced))
                         .foregroundColor(tpl.accentColor)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.75)
+                        .minimumScaleFactor(0.72)
                         .monospacedDigit()
 
                         Spacer(minLength: 4)
@@ -650,44 +627,49 @@ struct ZeroPowerControlView: View {
                         } label: {
                             Image(systemName: "pencil")
                                 .font(.system(size: 10, weight: .bold))
-                                .foregroundColor(ZeroTheme.textPrimary)
-                                .padding(5)
-                                .background(ZeroTheme.bgOuter.opacity(0.65))
+                                .foregroundColor(ZeroTheme.textWhite)
+                                .padding(5.5)
+                                .background(ZeroTheme.bgOuter.opacity(0.75))
                                 .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                        .strokeBorder(tpl.accentColor.opacity(0.45), lineWidth: 0.8)
+                                )
                         }
                         .buttonStyle(.plain)
                     }
 
-                    Text("\(store.currentNoticeHeadline) · DỰ KIẾN: \(store.selectedMaintenanceDuration.fullLabel)")
-                        .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                    Text("\(store.currentNoticeHeadline) · ETA: \(store.selectedMaintenanceDuration.fullLabel)")
+                        .font(.system(size: 9.3, weight: .bold, design: .monospaced))
                         .foregroundColor(ZeroTheme.textWhite)
                         .fixedSize(horizontal: false, vertical: true)
 
                     Text(store.currentNoticeBody)
-                        .font(.system(size: 10, weight: .regular, design: .monospaced))
-                        .foregroundColor(ZeroTheme.textPrimary.opacity(0.9))
+                        .font(.system(size: 9.8, weight: .regular, design: .monospaced))
+                        .foregroundColor(ZeroTheme.textPrimary.opacity(0.92))
                         .fixedSize(horizontal: false, vertical: true)
 
                     HStack(spacing: 5) {
                         Image(systemName: "bolt.fill")
                             .font(.system(size: 9))
                             .foregroundColor(tpl.accentColor)
-                        Text("PUSH REALTIME · \(tpl.badgeCode) · KHÓA TOÀN BỘ APP KHÁCH")
-                            .font(.system(size: 8.6, weight: .semibold, design: .monospaced))
-                            .foregroundColor(tpl.accentColor.opacity(0.9))
+                        Text("LIVE PUSH · \(tpl.badgeCode) · CLIENT TERMINALS LOCKED")
+                            .font(.system(size: 8.3, weight: .bold, design: .monospaced))
+                            .foregroundColor(tpl.accentColor.opacity(0.92))
                             .lineLimit(1)
-                            .minimumScaleFactor(0.72)
+                            .minimumScaleFactor(0.70)
                     }
                     .padding(.top, 2)
                 }
-                .padding(.horizontal, 12)
-                .padding(.vertical, tpl == .sevEmergency ? 13 : 11)
+                .padding(.horizontal, 13)
+                .padding(.vertical, tpl == .sevEmergency ? 14 : 12)
             }
+            .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 11, style: .continuous)
-                    .strokeBorder(tpl.borderColor.opacity(0.95), lineWidth: 1.1)
+                    .strokeBorder(tpl.borderColor, lineWidth: 1.2)
             )
-            .shadow(color: tpl.accentColor.opacity(0.18), radius: 8)
+            .shadow(color: tpl.accentColor.opacity(0.22), radius: 8)
         }
     }
 
@@ -709,8 +691,8 @@ struct ZeroPowerControlView: View {
             }
             store.showToast(
                 store.powerPhase == .lockdown
-                    ? "Kéo thanh trượt bên dưới để xác nhận MỞ LẠI SERVER"
-                    : "Kéo thanh trượt an toàn bên dưới để xác nhận"
+                    ? "SLIDE INTERLOCK BELOW TO RESTORE CORE"
+                    : "SLIDE SAFETY INTERLOCK BELOW TO CONFIRM"
             )
         }
     }
@@ -727,7 +709,7 @@ struct ZeroPowerControlView: View {
     }
 }
 
-// MARK: - Thanh Trượt An Toàn Interlock Slider (Kéo thật bằng DragGesture)
+// MARK: - Thanh Trượt An Toàn Interlock Slider
 private struct ZeroInterlockSlider: View {
     let phase: ZeroPowerPhase
     let gracePreset: ZeroGracePreset
@@ -737,20 +719,20 @@ private struct ZeroInterlockSlider: View {
     @State private var dragX: CGFloat = 0
     @State private var didTrigger: Bool = false
 
-    private let thumbWidth: CGFloat = 58
+    private let thumbWidth: CGFloat = 60
     private let trackHeight: CGFloat = 44
 
     private var promptText: String {
         switch phase {
         case .online:
             if gracePreset == .immediate {
-                return ">>> TRƯỢT ĐỂ KHÓA BẢO TRÌ NGAY"
+                return ">>> SLIDE TO ENGAGE BLACKOUT SEV-1"
             }
-            return ">>> TRƯỢT ĐỂ BẮT ĐẦU ĐẾM NGƯỢC \(ZeroClockFormat.mmss(gracePreset.rawValue))"
+            return ">>> SLIDE TO ARM COUNTDOWN \(ZeroClockFormat.mmss(gracePreset.rawValue))"
         case .countdown:
-            return ">>> TRƯỢT ĐỂ KHÓA NGAY LẬP TỨC"
+            return ">>> SLIDE TO FORCE IMMEDIATE LOCKOUT"
         case .lockdown:
-            return ">>> TRƯỢT ĐỂ MỞ LẠI SERVER"
+            return ">>> SLIDE TO OVERRIDE & RESTORE CORE"
         }
     }
 
@@ -771,45 +753,43 @@ private struct ZeroInterlockSlider: View {
                 RoundedRectangle(cornerRadius: 11, style: .continuous)
                     .fill(ZeroTheme.bgRow)
 
-                // Vệt sáng chạy theo tay cầm
                 RoundedRectangle(cornerRadius: 11, style: .continuous)
-                    .fill(accentColor.opacity(0.16 + 0.16 * Double(progress)))
+                    .fill(accentColor.opacity(0.18 + 0.20 * Double(progress)))
                     .frame(width: min(geo.size.width, dragX + thumbWidth + 4))
 
-                // Chữ hướng dẫn giữa thanh trượt
                 HStack {
-                    Spacer().frame(width: thumbWidth + 8)
+                    Spacer().frame(width: thumbWidth + 10)
                     Text(promptText)
-                        .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                        .font(.system(size: 10, weight: .bold, design: .monospaced))
                         .foregroundColor(
                             highlight
                                 ? accentColor
                                 : ZeroTheme.textSecondary.opacity(max(0.15, 1.0 - Double(progress) * 1.3))
                         )
                         .lineLimit(1)
-                        .minimumScaleFactor(0.72)
+                        .minimumScaleFactor(0.70)
                     Spacer(minLength: 8)
                 }
 
-                // Tay cầm sọc chéo + ổ khóa
                 ZStack {
                     ZeroHazardStripeBar(
                         height: trackHeight - 8,
                         speed: 0,
-                        stripeColor: accentColor.opacity(0.35),
-                        trackColor: Color(red: 28/255, green: 30/255, blue: 34/255),
+                        stripeColor: accentColor.opacity(0.42),
+                        trackColor: Color(red: 22/255, green: 24/255, blue: 30/255),
                         isAnimated: false
                     )
                     .frame(width: thumbWidth, height: trackHeight - 8)
                     .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                     .overlay(
                         RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .strokeBorder(accentColor.opacity(0.85), lineWidth: 1.1)
+                            .strokeBorder(accentColor, lineWidth: 1.2)
                     )
 
                     Image(systemName: phase == .lockdown ? "lock.open.fill" : "lock.fill")
                         .font(.system(size: 14, weight: .bold))
                         .foregroundColor(accentColor)
+                        .shadow(color: accentColor.opacity(0.75), radius: 4)
                 }
                 .offset(x: 4 + dragX)
                 .gesture(
@@ -842,10 +822,10 @@ private struct ZeroInterlockSlider: View {
                 RoundedRectangle(cornerRadius: 11, style: .continuous)
                     .strokeBorder(
                         highlight ? accentColor : ZeroTheme.borderCard,
-                        lineWidth: highlight ? 1.4 : 1
+                        lineWidth: highlight ? 1.5 : 1.0
                     )
             )
-            .shadow(color: highlight ? accentColor.opacity(0.35) : .clear, radius: 8)
+            .shadow(color: highlight ? accentColor.opacity(0.42) : .clear, radius: 9)
         }
         .frame(height: trackHeight)
     }
@@ -875,11 +855,11 @@ private struct ZeroEditNoticeSheet: View {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("SỬA NỘI DUNG THÔNG BÁO")
-                            .font(.system(size: 13, weight: .bold, design: .monospaced))
+                        Text("EDIT BROADCAST PAYLOAD")
+                            .font(.system(size: 13, weight: .heavy, design: .monospaced))
                             .foregroundColor(ZeroTheme.textWhite)
                         Text(template.tabTitle)
-                            .font(.system(size: 11, design: .monospaced))
+                            .font(.system(size: 11, weight: .semibold, design: .monospaced))
                             .foregroundColor(template.accentColor)
                     }
                     Spacer()
@@ -898,7 +878,7 @@ private struct ZeroEditNoticeSheet: View {
                 }
 
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Tiêu đề thông báo")
+                    Text("Tiêu đề thông báo (Header)")
                         .font(.system(size: 11, weight: .medium, design: .monospaced))
                         .foregroundColor(ZeroTheme.textMuted)
                     TextField("Nhập tiêu đề...", text: $headline)
@@ -955,7 +935,7 @@ private struct ZeroEditNoticeSheet: View {
                         store.saveCustomNotice(for: template, headline: headline, body: bodyText)
                         dismiss()
                     } label: {
-                        Text("Lưu Thông Báo")
+                        Text("Lưu Broadcast")
                             .font(.system(size: 12, weight: .bold, design: .monospaced))
                             .foregroundColor(template.accentColor)
                             .frame(maxWidth: .infinity)
@@ -978,7 +958,7 @@ private struct ZeroEditNoticeSheet: View {
     }
 }
 
-// MARK: - Sheet Xem Trước Màn Hình Khóa Bảo Trì Trên App Khách
+// MARK: - Sheet Xem Trước Màn Hình Khóa Bảo Trì Trên App Khách (Cinema Lockdown Screen)
 private struct ZeroClientMaintenancePreviewSheet: View {
     @ObservedObject var store: ZeroAdminStore
     @Environment(\.dismiss) private var dismiss
@@ -991,7 +971,7 @@ private struct ZeroClientMaintenancePreviewSheet: View {
                 return ZeroClockFormat.hhmmss(store.graceRemainingSeconds)
             }
             if store.selectedMaintenanceDuration == .indefinite {
-                return "CHƯA XÁC ĐỊNH"
+                return "INDEFINITE"
             }
             return ZeroClockFormat.hhmmss(
                 store.powerPhase == .lockdown
@@ -1004,11 +984,11 @@ private struct ZeroClientMaintenancePreviewSheet: View {
             ZeroTheme.bgOuter.ignoresSafeArea()
 
             VStack(spacing: 0) {
-                ZeroHazardStripeBar(height: 8, speed: 30)
+                ZeroHazardStripeBar(height: 8, speed: 34)
 
                 HStack {
-                    Text("XEM TRƯỚC MÀN HÌNH APP KHÁCH")
-                        .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                    Text("CLIENT LOCKOUT PREVIEW · 503")
+                        .font(.system(size: 10.5, weight: .heavy, design: .monospaced))
                         .foregroundColor(ZeroTheme.textMuted)
                     Spacer()
                     Button {
@@ -1029,77 +1009,88 @@ private struct ZeroClientMaintenancePreviewSheet: View {
 
                 Spacer()
 
-                VStack(spacing: 16) {
-                    ZeroRadiationEmblemView(
-                        phase: tpl == .sevEmergency ? .lockdown : (tpl == .vipGold ? .countdown : .online),
-                        size: 74
-                    )
+                TimelineView(.animation(minimumInterval: 1.0 / 24.0)) { timeline in
+                    let pulse = 0.5 + 0.5 * sin(timeline.date.timeIntervalSinceReferenceDate * 4.5)
 
-                    Text(tpl.badgeCode)
-                        .font(.system(size: 10.5, weight: .heavy, design: .monospaced))
-                        .tracking(1.4)
-                        .foregroundColor(accent)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 5)
-                        .background(tpl.bgTint)
-                        .clipShape(Capsule())
-                        .overlay(
-                            Capsule()
-                                .strokeBorder(tpl.borderColor, lineWidth: 1)
+                    ZStack {
+                        ZeroCinemaHUDGlassLayer(
+                            accent: accent,
+                            secondaryAccent: accent,
+                            waveOriginX: 0.5,
+                            isFastPulse: true
                         )
 
-                    Text(store.currentNoticeHeadline)
-                        .font(.system(size: 15, weight: .heavy, design: .monospaced))
-                        .foregroundColor(ZeroTheme.textWhite)
-                        .multilineTextAlignment(.center)
+                        VStack(spacing: 15) {
+                            ZeroRadiationEmblemView(
+                                phase: tpl == .sevEmergency ? .lockdown : (tpl == .vipGold ? .countdown : .online),
+                                size: 76
+                            )
 
-                    Text(store.currentNoticeBody)
-                        .font(.system(size: 12, design: .monospaced))
-                        .foregroundColor(ZeroTheme.textSecondary)
-                        .multilineTextAlignment(.center)
-                        .lineSpacing(4)
+                            Text("ACCESS DENIED // \(tpl.badgeCode)")
+                                .font(.system(size: 10, weight: .heavy, design: .monospaced))
+                                .tracking(1.3)
+                                .foregroundColor(accent)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 5)
+                                .background(tpl.bgTint)
+                                .clipShape(Capsule())
+                                .overlay(
+                                    Capsule()
+                                        .strokeBorder(accent, lineWidth: 1.1)
+                                )
 
-                    VStack(spacing: 4) {
-                        Text(store.powerPhase == .countdown ? "BẮT ĐẦU KHÓA SAU" : "THỜI GIAN DỰ KIẾN")
-                            .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
-                            .foregroundColor(ZeroTheme.textMuted)
-                        Text(previewClock)
-                            .font(.system(size: 22, weight: .bold, design: .monospaced))
-                            .foregroundColor(accent)
-                            .monospacedDigit()
+                            Text(store.currentNoticeHeadline)
+                                .font(.system(size: 14.5, weight: .heavy, design: .monospaced))
+                                .foregroundColor(ZeroTheme.textWhite)
+                                .multilineTextAlignment(.center)
+
+                            Text(store.currentNoticeBody)
+                                .font(.system(size: 11.5, design: .monospaced))
+                                .foregroundColor(ZeroTheme.textPrimary.opacity(0.9))
+                                .multilineTextAlignment(.center)
+                                .lineSpacing(4)
+
+                            VStack(spacing: 4) {
+                                Text(store.powerPhase == .countdown ? "LOCKOUT INITIATES IN" : "ESTIMATED RESTORE TIME")
+                                    .font(.system(size: 9.2, weight: .bold, design: .monospaced))
+                                    .foregroundColor(ZeroTheme.textMuted)
+                                Text(previewClock)
+                                    .font(.system(size: 24, weight: .heavy, design: .monospaced))
+                                    .foregroundColor(accent)
+                                    .shadow(color: accent.opacity(0.65), radius: 6)
+                                    .monospacedDigit()
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 12)
+                            .background(Color.black.opacity(0.45))
+                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .strokeBorder(accent.opacity(0.65), lineWidth: 1.1)
+                            )
+
+                            HStack(spacing: 6) {
+                                Image(systemName: "lock.shield.fill")
+                                    .font(.system(size: 11))
+                                    .foregroundColor(accent)
+                                Text("TERMINAL SEALED · ADMIN OVERRIDE ONLY")
+                                    .font(.system(size: 9.8, weight: .bold, design: .monospaced))
+                                    .foregroundColor(ZeroTheme.textSecondary)
+                            }
+                        }
+                        .padding(20)
                     }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
-                    .background(ZeroTheme.bgInner)
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                     .overlay(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .strokeBorder(tpl.borderColor, lineWidth: 1)
+                        ZeroDoubleNeonBezelOverlay(accent: accent, barAccent: accent, pulse: pulse)
                     )
-
-                    HStack(spacing: 6) {
-                        Image(systemName: "lock.fill")
-                            .font(.system(size: 11))
-                        Text("TOÀN BỘ THAO TÁC ĐÃ TẠM KHÓA")
-                            .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
-                    }
-                    .foregroundColor(ZeroTheme.textMuted)
+                    .shadow(color: accent.opacity(0.28 + 0.22 * pulse), radius: 14)
+                    .padding(.horizontal, 18)
                 }
-                .padding(20)
-                .background(ZeroTheme.bgInner.opacity(0.88))
-                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .overlay(
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .strokeBorder(accent.opacity(0.75), lineWidth: 1.3)
-                        ZeroHUDCornerBrackets(color: accent, length: 14, lineWidth: 1.8, inset: 8)
-                    }
-                )
-                .padding(.horizontal, 18)
 
                 Spacer()
 
-                ZeroHazardStripeBar(height: 8, speed: 30)
+                ZeroHazardStripeBar(height: 8, speed: 34)
             }
         }
         .preferredColorScheme(.dark)

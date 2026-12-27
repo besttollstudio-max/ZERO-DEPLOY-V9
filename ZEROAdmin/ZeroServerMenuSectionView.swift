@@ -1,8 +1,5 @@
 import SwiftUI
 
-/// Card 3: Khu QUẢN LÝ SERVER
-/// - Khi bật Đếm ngược hoặc Bảo trì SEV-1: tự động hiện dải băng sọc vàng đen chạy viền trên/dưới
-///   kèm thanh cảnh báo trạng thái và làm nổi bật dòng nguồn (CORE ONLINE / SHUTDOWN ARMED / CORE LOCKDOWN).
 struct ZeroServerMenuSectionView: View {
     @ObservedObject var store: ZeroAdminStore
 
@@ -11,7 +8,7 @@ struct ZeroServerMenuSectionView: View {
             if store.powerPhase.isHazardVisible {
                 ZeroHazardStripeBar(
                     height: 6.5,
-                    speed: store.powerPhase == .lockdown ? 34.0 : 22.0
+                    speed: store.powerPhase == .lockdown ? 36.0 : 24.0
                 )
             }
 
@@ -67,7 +64,7 @@ struct ZeroServerMenuSectionView: View {
             if store.powerPhase.isHazardVisible {
                 ZeroHazardStripeBar(
                     height: 6.5,
-                    speed: store.powerPhase == .lockdown ? 34.0 : 22.0
+                    speed: store.powerPhase == .lockdown ? 36.0 : 24.0
                 )
             }
         }
@@ -78,22 +75,22 @@ struct ZeroServerMenuSectionView: View {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .strokeBorder(
                     store.powerPhase == .lockdown
-                        ? ZeroTheme.borderRed.opacity(0.8)
-                        : (store.powerPhase == .countdown ? ZeroTheme.borderAmber.opacity(0.8) : ZeroTheme.borderCard),
-                    lineWidth: 1
+                        ? ZeroTheme.borderRed.opacity(0.9)
+                        : (store.powerPhase == .countdown ? ZeroTheme.borderAmber.opacity(0.9) : ZeroTheme.borderCard),
+                    lineWidth: 1.1
                 )
         )
     }
 
     private var alertStatusStrip: some View {
         let isLockdown = store.powerPhase == .lockdown
-        let tint = isLockdown ? ZeroTheme.red : ZeroTheme.amber
+        let tint = isLockdown ? ZeroTheme.neonRed : ZeroTheme.amber
         let bg = isLockdown ? ZeroTheme.badgeRedBg : ZeroTheme.badgeAmberBg
-        let border = isLockdown ? ZeroTheme.borderRed : ZeroTheme.borderAmber
+        let border = isLockdown ? ZeroTheme.red : ZeroTheme.amber
         let timeLabel = store.statusCountdownPill ?? "00:00"
         let text = isLockdown
-            ? "ĐANG BẢO TRÌ · KHÓA APP KHÁCH (\(timeLabel))"
-            : "ĐẾM NGƯỢC KHÓA APP KHÁCH · CÒN \(timeLabel)"
+            ? "BLACKOUT ACTIVE · ALL CLIENTS SEALED (\(timeLabel))"
+            : "KILLSWITCH ARMED · CLIENT PURGE IN \(timeLabel)"
 
         return Button {
             if let powerItem = store.modules.first(where: { $0.id == "power" }) {
@@ -101,17 +98,17 @@ struct ZeroServerMenuSectionView: View {
             }
         } label: {
             TimelineView(.animation(minimumInterval: 1.0 / 12.0)) { timeline in
-                let pulse = 0.45 + 0.55 * sin(timeline.date.timeIntervalSinceReferenceDate * 6.0)
+                let pulse = 0.45 + 0.55 * sin(timeline.date.timeIntervalSinceReferenceDate * 6.5)
                 HStack(spacing: 7) {
                     Image(systemName: isLockdown ? "exclamationmark.triangle.fill" : "timer")
                         .font(.system(size: 11, weight: .bold))
                         .foregroundColor(tint)
 
                     Text(text)
-                        .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                        .font(.system(size: 10, weight: .bold, design: .monospaced))
                         .foregroundColor(tint)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                        .minimumScaleFactor(0.75)
                         .monospacedDigit()
 
                     Spacer(minLength: 4)
@@ -119,16 +116,17 @@ struct ZeroServerMenuSectionView: View {
                     Circle()
                         .fill(tint.opacity(pulse))
                         .frame(width: 7, height: 7)
-                        .shadow(color: tint.opacity(0.8 * pulse), radius: 4)
+                        .shadow(color: tint.opacity(0.95 * pulse), radius: 5)
                 }
                 .padding(.horizontal, 10)
-                .padding(.vertical, 8)
-                .background(bg.opacity(0.88))
+                .padding(.vertical, 8.5)
+                .background(bg.opacity(0.92))
                 .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .strokeBorder(border.opacity(0.9), lineWidth: 1)
+                        .strokeBorder(border.opacity(0.75 + 0.25 * pulse), lineWidth: 1.1)
                 )
+                .shadow(color: border.opacity(0.22 * pulse), radius: 6)
             }
         }
         .buttonStyle(.plain)
@@ -146,15 +144,15 @@ struct ZeroServerMenuSectionView: View {
         let rowBg: Color = {
             switch phase {
             case .online:    return ZeroTheme.bgRow
-            case .countdown: return ZeroTheme.badgeAmberBg.opacity(0.55)
-            case .lockdown:  return ZeroTheme.badgeRedBg.opacity(0.75)
+            case .countdown: return ZeroTheme.badgeAmberBg.opacity(0.62)
+            case .lockdown:  return ZeroTheme.badgeRedBg.opacity(0.82)
             }
         }()
         let rowBorder: Color = {
             switch phase {
             case .online:    return ZeroTheme.borderRow
-            case .countdown: return ZeroTheme.borderAmber
-            case .lockdown:  return ZeroTheme.red.opacity(0.8)
+            case .countdown: return ZeroTheme.amber.opacity(0.85)
+            case .lockdown:  return ZeroTheme.red.opacity(0.90)
             }
         }()
         let badgeBg: Color = {
@@ -175,7 +173,7 @@ struct ZeroServerMenuSectionView: View {
             switch phase {
             case .online:    return "LIVE"
             case .countdown: return ZeroClockFormat.mmss(store.graceRemainingSeconds)
-            case .lockdown:  return "SEV-1"
+            case .lockdown:  return "SEALED"
             }
         }()
 
@@ -188,12 +186,12 @@ struct ZeroServerMenuSectionView: View {
                     .frame(width: 2.5, height: 18)
 
                 Image(systemName: phase == .lockdown ? "lock.shield.fill" : item.systemIcon)
-                    .font(.system(size: 13.5, weight: .medium))
+                    .font(.system(size: 13.5, weight: .semibold))
                     .foregroundColor(accent)
                     .frame(width: 20, alignment: .center)
 
                 Text(phase.menuTitle)
-                    .font(.system(size: 13, weight: .semibold, design: .monospaced))
+                    .font(.system(size: 13, weight: .bold, design: .monospaced))
                     .foregroundColor(phase == .online ? ZeroTheme.textPrimary : ZeroTheme.textWhite)
                     .lineLimit(1)
 
@@ -204,7 +202,7 @@ struct ZeroServerMenuSectionView: View {
                         .fill(accent)
                         .frame(width: 5.5, height: 5.5)
                     Text(badgeText)
-                        .font(.system(size: 10, weight: .bold, design: .monospaced))
+                        .font(.system(size: 9.8, weight: .bold, design: .monospaced))
                         .foregroundColor(accent)
                         .monospacedDigit()
                 }
@@ -219,7 +217,7 @@ struct ZeroServerMenuSectionView: View {
 
                 Image(systemName: "chevron.right")
                     .font(.system(size: 10.5, weight: .semibold))
-                    .foregroundColor(phase == .online ? ZeroTheme.textMuted.opacity(0.7) : accent.opacity(0.85))
+                    .foregroundColor(phase == .online ? ZeroTheme.textMuted.opacity(0.7) : accent.opacity(0.9))
             }
             .padding(.horizontal, 11)
             .padding(.vertical, 11)
@@ -227,9 +225,9 @@ struct ZeroServerMenuSectionView: View {
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(rowBorder, lineWidth: phase == .lockdown ? 1.2 : 1)
+                    .strokeBorder(rowBorder, lineWidth: phase == .lockdown ? 1.3 : 1)
             )
-            .shadow(color: phase == .lockdown ? ZeroTheme.red.opacity(0.24) : .clear, radius: 6)
+            .shadow(color: phase == .lockdown ? ZeroTheme.red.opacity(0.32) : .clear, radius: 7)
             .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
         .buttonStyle(ZeroRowPressStyle())

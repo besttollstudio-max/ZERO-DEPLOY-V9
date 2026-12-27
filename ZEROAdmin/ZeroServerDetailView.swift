@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Card 3 (Chế độ chi tiết): Bố cục phẳng — không đóng hộp lồng bên trong.
 struct ZeroServerDetailView: View {
     @ObservedObject var store: ZeroAdminStore
     @State private var showClearConfirm: Bool = false
@@ -72,7 +71,7 @@ struct ZeroServerDetailView: View {
                     isMuted: store.uptimeText == nil
                 )
                 detailRow(
-                    label: "Trạng thái nguồn",
+                    label: "Core Status",
                     value: store.powerPhase.menuTitle,
                     isMuted: false
                 )

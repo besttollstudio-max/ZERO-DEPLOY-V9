@@ -2,8 +2,8 @@ import SwiftUI
 
 /// Card 1: Logo LED ma trận chấm tròn ZERO (35×7)
 /// - CORE ONLINE: ánh sáng trắng bạc quét mượt trái -> phải.
-/// - SHUTDOWN ARMED: ánh sáng vàng hổ phách cảnh báo quét nhanh.
-/// - CORE LOCKDOWN: đèn LED chuyển đỏ báo động nháy tắt / nhịp thở mạnh (LOCKDOWN ACTIVE).
+/// - KILLSWITCH ARMED: ánh sáng vàng cam cảnh báo quét nhanh.
+/// - SEV-1 BLACKOUT: đèn LED chuyển đỏ rực nháy báo động + quét tia đỏ neon (BLACKOUT PROTOCOL).
 struct ZeroLogoCardView: View {
     let powerPhase: ZeroPowerPhase
 
@@ -36,7 +36,7 @@ struct ZeroLogoCardView: View {
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 45.0)) { timeline in
             let elapsed = max(0.0, timeline.date.timeIntervalSinceReferenceDate - sweepEpoch)
-            let alarmPulse = 0.5 + 0.5 * sin(timeline.date.timeIntervalSinceReferenceDate * 5.2)
+            let alarmPulse = 0.5 + 0.5 * sin(timeline.date.timeIntervalSinceReferenceDate * 5.6)
 
             VStack(spacing: 0) {
                 Canvas(opaque: false, rendersAsynchronously: true) { context, size in
@@ -64,7 +64,7 @@ struct ZeroLogoCardView: View {
                         .font(.system(size: 11, weight: .regular, design: .monospaced))
                         .foregroundColor(ZeroTheme.textMuted)
                     Text(subtitleText)
-                        .font(.system(size: 11, weight: .medium, design: .monospaced))
+                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
                         .tracking(0.8)
                         .foregroundColor(subtitleColor(pulse: alarmPulse))
                 }
@@ -74,13 +74,13 @@ struct ZeroLogoCardView: View {
             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(cardBorderColor(pulse: alarmPulse), lineWidth: powerPhase == .online ? 1 : 1.2)
+                    .strokeBorder(cardBorderColor(pulse: alarmPulse), lineWidth: powerPhase == .online ? 1 : 1.35)
             )
             .shadow(
                 color: powerPhase == .lockdown
-                    ? ZeroTheme.red.opacity(0.18 + 0.16 * alarmPulse)
-                    : (powerPhase == .countdown ? ZeroTheme.amber.opacity(0.14) : .clear),
-                radius: 10
+                    ? ZeroTheme.red.opacity(0.28 + 0.24 * alarmPulse)
+                    : (powerPhase == .countdown ? ZeroTheme.amber.opacity(0.22) : .clear),
+                radius: 12
             )
             .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             .onTapGesture {
@@ -101,19 +101,37 @@ struct ZeroLogoCardView: View {
     private var subtitleText: String {
         switch powerPhase {
         case .online:    return "CONTROL CORE"
-        case .countdown: return "SHUTDOWN ARMED"
-        case .lockdown:  return "LOCKDOWN ACTIVE"
+        case .countdown: return "KILLSWITCH ARMED"
+        case .lockdown:  return "BLACKOUT PROTOCOL"
         }
     }
 
-    private var cardBackground: Color {
-        switch powerPhase {
-        case .online:
-            return ZeroTheme.bgInner
-        case .countdown:
-            return Color(red: 24/255, green: 21/255, blue: 18/255)
-        case .lockdown:
-            return Color(red: 26/255, green: 14/255, blue: 18/255)
+    private var cardBackground: some View {
+        Group {
+            switch powerPhase {
+            case .online:
+                ZeroTheme.bgInner
+            case .countdown:
+                RadialGradient(
+                    gradient: Gradient(colors: [
+                        Color(red: 44/255, green: 30/255, blue: 14/255),
+                        Color(red: 18/255, green: 16/255, blue: 18/255)
+                    ]),
+                    center: .center,
+                    startRadius: 10,
+                    endRadius: 210
+                )
+            case .lockdown:
+                RadialGradient(
+                    gradient: Gradient(colors: [
+                        Color(red: 52/255, green: 14/255, blue: 20/255),
+                        Color(red: 20/255, green: 12/255, blue: 16/255)
+                    ]),
+                    center: .center,
+                    startRadius: 10,
+                    endRadius: 210
+                )
+            }
         }
     }
 
@@ -121,23 +139,23 @@ struct ZeroLogoCardView: View {
         switch powerPhase {
         case .online:    return ZeroTheme.textMuted
         case .countdown: return ZeroTheme.amber.opacity(0.75 + 0.25 * pulse)
-        case .lockdown:  return ZeroTheme.red.opacity(0.70 + 0.30 * pulse)
+        case .lockdown:  return ZeroTheme.neonRed.opacity(0.75 + 0.25 * pulse)
         }
     }
 
     private func dividerColor(pulse: Double) -> Color {
         switch powerPhase {
         case .online:    return ZeroTheme.hairline
-        case .countdown: return ZeroTheme.borderAmber.opacity(0.45 + 0.25 * pulse)
-        case .lockdown:  return ZeroTheme.borderRed.opacity(0.55 + 0.35 * pulse)
+        case .countdown: return ZeroTheme.borderAmber.opacity(0.55 + 0.30 * pulse)
+        case .lockdown:  return ZeroTheme.borderRed.opacity(0.60 + 0.35 * pulse)
         }
     }
 
     private func cardBorderColor(pulse: Double) -> Color {
         switch powerPhase {
         case .online:    return ZeroTheme.borderCard
-        case .countdown: return ZeroTheme.amber.opacity(0.45 + 0.35 * pulse)
-        case .lockdown:  return ZeroTheme.red.opacity(0.42 + 0.48 * pulse)
+        case .countdown: return ZeroTheme.amber.opacity(0.55 + 0.40 * pulse)
+        case .lockdown:  return ZeroTheme.red.opacity(0.58 + 0.42 * pulse)
         }
     }
 
@@ -155,46 +173,44 @@ struct ZeroLogoCardView: View {
         let halfDot = dotDiameter * 0.5
 
         if powerPhase == .lockdown {
-            // Chế độ BẢO TRÌ: LED đỏ báo động nháy tắt / sáng bừng theo chu kỳ 1.25s + tâm sáng nhẹ
-            let blinkCycle: Double = 1.25
+            // Chế độ BLACKOUT SEV-1: đèn đỏ rực nháy báo động kết hợp vệt sáng hồng-đỏ quét ngang
+            let blinkCycle: Double = 1.15
             let p = elapsed.truncatingRemainder(dividingBy: blinkCycle) / blinkCycle
-            // Nhịp nháy kiểu đèn báo động: bật gắt -> giữ sáng -> dịu tối -> nháy lại
-            let intensity: Double
-            if p < 0.14 {
-                intensity = p / 0.14
-            } else if p < 0.52 {
-                intensity = 1.0
-            } else if p < 0.72 {
-                intensity = max(0.08, 1.0 - (p - 0.52) / 0.20 * 0.92)
+            let pulseLvl: Double
+            if p < 0.16 {
+                pulseLvl = 0.38 + (p / 0.16) * 0.62
+            } else if p < 0.58 {
+                pulseLvl = 1.0
+            } else if p < 0.80 {
+                pulseLvl = max(0.38, 1.0 - (p - 0.58) / 0.22 * 0.62)
             } else {
-                intensity = 0.08
+                pulseLvl = 0.38
             }
 
-            let off = ZeroTheme.logoRedOffRGB
+            let sweepProg = (elapsed * 0.85).truncatingRemainder(dividingBy: 1.0)
+            let beamX = -4.0 + sweepProg * (cols + 8.0)
+
+            let dim = ZeroTheme.logoRedDimRGB
             let peak = ZeroTheme.logoRedPeakRGB
-            let centerCol = (cols - 1.0) * 0.5
 
             for dot in Self.activeDots {
                 let cx = originX + (Double(dot.col) + 0.5) * cell
                 let cy = originY + (Double(dot.row) + 0.5) * cell
 
-                // Tạo độ bừng sáng đẹp hơn ở trung tâm logo
-                let distNorm = abs(Double(dot.col) - centerCol) / (cols * 0.55)
-                let radialBoost = max(0.65, 1.0 - distNorm * 0.35)
-                let localLvl = min(1.0, intensity * radialBoost)
+                let dBeam = (Double(dot.col) - beamX) / 4.2
+                let beamBoost = exp(-(dBeam * dBeam)) * 0.45
+                let lvl = min(1.0, pulseLvl * 0.88 + beamBoost)
 
-                let r = off.r + (peak.r - off.r) * localLvl
-                let g = off.g + (peak.g - off.g) * localLvl
-                let b = off.b + (peak.b - off.b) * localLvl
+                let r = min(1.0, dim.r + (peak.r - dim.r) * lvl)
+                let g = min(1.0, dim.g + (peak.g - dim.g) * lvl + beamBoost * 0.22)
+                let b = min(1.0, dim.b + (peak.b - dim.b) * lvl + beamBoost * 0.22)
 
-                if localLvl > 0.35 {
-                    let glowD = dotDiameter * (1.0 + 0.85 * localLvl)
-                    let glowRect = CGRect(x: cx - glowD * 0.5, y: cy - glowD * 0.5, width: glowD, height: glowD)
-                    context.fill(
-                        Path(ellipseIn: glowRect),
-                        with: .color(ZeroTheme.red.opacity(0.28 * localLvl))
-                    )
-                }
+                let glowD = dotDiameter * (1.25 + 0.90 * lvl)
+                let glowRect = CGRect(x: cx - glowD * 0.5, y: cy - glowD * 0.5, width: glowD, height: glowD)
+                context.fill(
+                    Path(ellipseIn: glowRect),
+                    with: .color(ZeroTheme.red.opacity(0.32 * lvl))
+                )
 
                 let rect = CGRect(x: cx - halfDot, y: cy - halfDot, width: dotDiameter, height: dotDiameter)
                 context.fill(
@@ -205,9 +221,8 @@ struct ZeroLogoCardView: View {
             return
         }
 
-        // Chế độ ONLINE (trắng bạc 4.0s) hoặc COUNTDOWN (vàng cam quét nhanh 1.8s)
         let isWarn = (powerPhase == .countdown)
-        let cycle: Double = isWarn ? 1.8 : 4.0
+        let cycle: Double = isWarn ? 1.65 : 4.0
         let sweepDur: Double = isWarn ? 1.15 : 1.7
         let phase = elapsed.truncatingRemainder(dividingBy: cycle)
         let isSweeping = phase < sweepDur
@@ -243,12 +258,12 @@ struct ZeroLogoCardView: View {
             let cy = originY + (Double(dot.row) + 0.5) * cell
             let boost = colBoosts[dot.col]
 
-            if boost > 0.30 {
-                let glowD = dotDiameter * (1.0 + 0.72 * boost)
+            if boost > 0.25 {
+                let glowD = dotDiameter * (1.0 + 0.80 * boost)
                 let glowRect = CGRect(x: cx - glowD * 0.5, y: cy - glowD * 0.5, width: glowD, height: glowD)
                 context.fill(
                     Path(ellipseIn: glowRect),
-                    with: .color(glowTint.opacity(0.24 * boost))
+                    with: .color(glowTint.opacity(0.26 * boost))
                 )
             }
 

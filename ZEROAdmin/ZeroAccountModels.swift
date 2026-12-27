@@ -109,7 +109,6 @@ struct ZeroAccount: Identifiable, Hashable {
         isLocked ? "Bị khóa bởi Admin" : securityStatus
     }
 
-    /// 2 tài khoản mẫu dựng sẵn để xem thử giao diện chi tiết & thao tác nhanh
     static let sampleAccounts: [ZeroAccount] = [
         ZeroAccount(
             id: UUID(),

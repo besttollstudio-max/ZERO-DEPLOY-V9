@@ -60,7 +60,6 @@ enum ZeroKeychain {
         return status == errSecSuccess || status == errSecItemNotFound
     }
 
-    /// Tạo và giữ cố định mã thiết bị cục bộ dạng IOS-XXXXXXXXXXXXXXXX trong Keychain
     static func persistentDeviceID() -> String {
         let existing = load(account: Account.deviceID)
         if !existing.isEmpty { return existing }
@@ -70,7 +69,6 @@ enum ZeroKeychain {
         return generated
     }
 
-    /// Xóa toàn bộ khóa cấu hình server trong Keychain (giữ nguyên mã thiết bị)
     static func clearServerCredentials() {
         delete(account: Account.serverURL)
         delete(account: Account.adminKey)

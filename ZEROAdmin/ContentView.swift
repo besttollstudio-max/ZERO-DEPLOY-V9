@@ -66,8 +66,8 @@ struct ContentView: View {
                 VStack {
                     Spacer()
                     Text(message)
-                        .font(.system(size: 11.5, weight: .medium, design: .monospaced))
-                        .foregroundColor(ZeroTheme.textPrimary)
+                        .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
+                        .foregroundColor(ZeroTheme.textWhite)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 9)
@@ -75,9 +75,9 @@ struct ContentView: View {
                         .clipShape(Capsule())
                         .overlay(
                             Capsule()
-                                .strokeBorder(ZeroTheme.borderCard, lineWidth: 1)
+                                .strokeBorder(ZeroTheme.borderActive, lineWidth: 1)
                         )
-                        .shadow(color: Color.black.opacity(0.45), radius: 10, y: 4)
+                        .shadow(color: Color.black.opacity(0.55), radius: 10, y: 4)
                         .padding(.horizontal, 20)
                         .padding(.bottom, 22)
                 }

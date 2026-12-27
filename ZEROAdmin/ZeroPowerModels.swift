@@ -1,10 +1,10 @@
 import Foundation
 import SwiftUI
 
-/// 3 pha điều khiển nguồn Server:
+/// 3 pha điều khiển nguồn Server chuẩn quân sự / sci-fi:
 /// 1. online    -> CORE ONLINE (LIVE)
-/// 2. countdown -> SHUTDOWN ARMED (đếm ngược chờ khóa app khách)
-/// 3. lockdown  -> CORE LOCKDOWN (SEV-1 đang bảo trì, khóa app khách)
+/// 2. countdown -> KILLSWITCH ARMED (đếm ngược chờ cắt quyền truy cập app khách)
+/// 3. lockdown  -> SEV-1 BLACKOUT (đang phong tỏa toàn bộ hệ thống)
 enum ZeroPowerPhase: String, Equatable {
     case online
     case countdown
@@ -13,8 +13,8 @@ enum ZeroPowerPhase: String, Equatable {
     var menuTitle: String {
         switch self {
         case .online:    return "CORE ONLINE"
-        case .countdown: return "SHUTDOWN ARMED"
-        case .lockdown:  return "CORE LOCKDOWN"
+        case .countdown: return "KILLSWITCH ARMED"
+        case .lockdown:  return "SEV-1 BLACKOUT"
         }
     }
 
@@ -22,7 +22,7 @@ enum ZeroPowerPhase: String, Equatable {
         switch self {
         case .online:    return "LIVE"
         case .countdown: return "ARMED"
-        case .lockdown:  return "SEV-1"
+        case .lockdown:  return "SEALED"
         }
     }
 
@@ -46,7 +46,7 @@ enum ZeroGracePreset: Int, CaseIterable, Identifiable {
         case .twoMin:    return "2p"
         case .fiveMin:   return "5p"
         case .tenMin:    return "10p"
-        case .immediate: return "Bật ngay"
+        case .immediate: return "INSTANT"
         }
     }
 
@@ -66,21 +66,21 @@ enum ZeroMaintenanceDuration: Int, CaseIterable, Identifiable {
 
     var shortLabel: String {
         switch self {
-        case .fifteenMin: return "15p"
-        case .thirtyMin:  return "30p"
+        case .fifteenMin: return "15m"
+        case .thirtyMin:  return "30m"
         case .oneHour:    return "1h"
         case .twoHours:   return "2h"
-        case .indefinite: return "Vô hạn"
+        case .indefinite: return "INF"
         }
     }
 
     var fullLabel: String {
         switch self {
-        case .fifteenMin: return "15 PHÚT"
-        case .thirtyMin:  return "30 PHÚT"
-        case .oneHour:    return "1 GIỜ"
-        case .twoHours:   return "2 GIỜ"
-        case .indefinite: return "CHƯA XÁC ĐỊNH"
+        case .fifteenMin: return "15 MINS"
+        case .thirtyMin:  return "30 MINS"
+        case .oneHour:    return "01 HOUR"
+        case .twoHours:   return "02 HOURS"
+        case .indefinite: return "INDEFINITE"
         }
     }
 }
@@ -94,9 +94,9 @@ enum ZeroNoticeTemplate: String, CaseIterable, Identifiable {
 
     var tabTitle: String {
         switch self {
-        case .vipGold:       return "MẪU 1: CHUẨN VIP"
-        case .sevEmergency:  return "MẪU 2: KHẨN CẤP"
-        case .cyberOptimize: return "MẪU 3: TỐI ƯU"
+        case .vipGold:       return "VIP GOLD"
+        case .sevEmergency:  return "SEV-1 ALERT"
+        case .cyberOptimize: return "CYBER CORE"
         }
     }
 
@@ -104,7 +104,7 @@ enum ZeroNoticeTemplate: String, CaseIterable, Identifiable {
         switch self {
         case .vipGold:       return "sparkles"
         case .sevEmergency:  return "bolt.fill"
-        case .cyberOptimize: return "gearshape.fill"
+        case .cyberOptimize: return "cpu"
         }
     }
 
@@ -126,38 +126,38 @@ enum ZeroNoticeTemplate: String, CaseIterable, Identifiable {
 
     var bgTint: Color {
         switch self {
-        case .vipGold:       return ZeroTheme.badgeAmberBg.opacity(0.42)
-        case .sevEmergency:  return ZeroTheme.badgeRedBg.opacity(0.55)
-        case .cyberOptimize: return ZeroTheme.badgeCyanBg.opacity(0.45)
+        case .vipGold:       return ZeroTheme.badgeAmberBg.opacity(0.48)
+        case .sevEmergency:  return ZeroTheme.badgeRedBg.opacity(0.62)
+        case .cyberOptimize: return ZeroTheme.badgeCyanBg.opacity(0.48)
         }
     }
 
     var defaultHeadline: String {
         switch self {
         case .vipGold:
-            return "HỆ THỐNG NÂNG CẤP LÕI ZERO SERVER"
+            return "ZERO CORE UPGRADE · SCHEDULED LOCKDOWN"
         case .sevEmergency:
-            return "CẢNH BÁO BẢO TRÌ KHẨN CẤP SEV-1"
+            return "EMERGENCY PROTOCOL · ALL CLIENTS SEALED"
         case .cyberOptimize:
-            return "ĐỒNG BỘ & TỐI ƯU HẠ TẦNG API CORE"
+            return "INFRASTRUCTURE SYNC · API GATEWAY PAUSED"
         }
     }
 
     var defaultBody: String {
         switch self {
         case .vipGold:
-            return "Vui lòng hoàn tất giao dịch đang mở. Toàn bộ ứng dụng khách sẽ tạm khóa an toàn khi hết đếm ngược. Cảm ơn quý khách đã thông cảm! [ZERO TEAM]"
+            return "Hệ thống nâng cấp lõi ZERO SERVER & tối ưu bảo mật. Toàn bộ kết nối app khách sẽ bị niêm phong khi đếm ngược kết thúc. [ZERO COMMAND]"
         case .sevEmergency:
-            return "Phát hiện tác vụ cần cách ly khẩn cấp để bảo vệ tài khoản & số dư ví. Mọi phiên thao tác sẽ tạm ngưng cho đến khi hệ thống mở lại. [ZERO SECURITY]"
+            return "Kích hoạt phong tỏa khẩn cấp SEV-1 nhằm bảo vệ tuyệt đối tài khoản & số dư ví. Mọi phiên client bị ngắt cho đến khi mở khóa. [ZERO SECURITY]"
         case .cyberOptimize:
-            return "Đang nâng cấp tốc độ xử lý đơn và tối ưu độ trễ máy chủ. Dữ liệu tài khoản được giữ nguyên 100%, vui lòng quay lại sau ít phút. [ZERO CORE]"
+            return "Đang đồng bộ cụm dữ liệu tốc độ cao & cân bằng tải toàn hệ thống. Dữ liệu bảo toàn 100%, tự mở kết nối ngay sau bảo trì. [ZERO NETOPS]"
         }
     }
 
     var badgeCode: String {
         switch self {
         case .vipGold:       return "VIP BROADCAST"
-        case .sevEmergency:  return "SEV-1 LOCKDOWN"
+        case .sevEmergency:  return "SEV-1 BLACKOUT"
         case .cyberOptimize: return "CORE SYNC"
         }
     }

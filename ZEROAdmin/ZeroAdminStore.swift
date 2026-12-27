@@ -21,11 +21,9 @@ struct ZeroMenuModule: Identifiable {
     let accentColor: Color
 }
 
-/// Trạng thái trung tâm của ZERO ADMIN — sạch 100% cấu hình server,
-/// quản lý Danh Sách Tài Khoản + Bật/Tắt Server 3 pha (CORE ONLINE / SHUTDOWN ARMED / CORE LOCKDOWN).
 @MainActor
 final class ZeroAdminStore: ObservableObject {
-    let appVersion = "v1.3"
+    let appVersion = "v1.3.1"
 
     @Published var serverURL: String = ""
     @Published var connectionState: ServerConnectionState = .unconfigured
@@ -46,11 +44,11 @@ final class ZeroAdminStore: ObservableObject {
     @Published var databaseName: String? = nil
     @Published var uptimeText: String? = nil
 
-    // Mục 1: Danh sách tài khoản (dựng sẵn 2 tài khoản mẫu để xem giao diện & bấm thử)
+    // Mục 1: Danh sách tài khoản
     @Published var accounts: [ZeroAccount] = ZeroAccount.sampleAccounts
     @Published var expandedAccountID: UUID? = nil
 
-    // Mục 2: Điều khiển Bật/Tắt Server & Đếm ngược bảo trì 3 pha
+    // Mục 2: Điều khiển Bật/Tắt Server 3 pha (CORE ONLINE / KILLSWITCH ARMED / SEV-1 BLACKOUT)
     @Published var powerPhase: ZeroPowerPhase = .online
     @Published var selectedGracePreset: ZeroGracePreset = .fiveMin
     @Published var selectedMaintenanceDuration: ZeroMaintenanceDuration = .thirtyMin
@@ -58,7 +56,7 @@ final class ZeroAdminStore: ObservableObject {
     @Published var graceRemainingSeconds: Int = 300
     @Published var maintenanceRemainingSeconds: Int = 1800
 
-    // Chọn mẫu & tùy biến khung thông báo gửi App khách
+    // Chọn mẫu & tùy biến khung thông báo VIP gửi App khách
     @Published var selectedNoticeTemplate: ZeroNoticeTemplate = .vipGold
     @Published var customNoticeHeadlines: [ZeroNoticeTemplate: String] = [:]
     @Published var customNoticeBodies: [ZeroNoticeTemplate: String] = [:]
@@ -68,7 +66,6 @@ final class ZeroAdminStore: ObservableObject {
     private var toastTask: Task<Void, Never>? = nil
     private var powerTimerTask: Task<Void, Never>? = nil
 
-    /// 7 mục quản lý server cốt lõi đồng bộ màu & icon
     let modules: [ZeroMenuModule] = [
         ZeroMenuModule(
             id: "accounts",
@@ -131,19 +128,18 @@ final class ZeroAdminStore: ObservableObject {
         return serverURL
     }
 
-    /// Nhãn trạng thái ưu tiên phản ánh trực tiếp pha bảo trì / đếm ngược
     var statusLabel: String {
         switch powerPhase {
         case .lockdown:
-            return "BẢO TRÌ SEV-1"
+            return "SEV-1 BLACKOUT"
         case .countdown:
-            return "ĐẾM NGƯỢC KHÓA"
+            return "PURGE COUNTDOWN"
         case .online:
             switch connectionState {
             case .unconfigured: return "CHƯA CẤU HÌNH"
             case .online:       return "SERVER ONLINE"
             case .offline:      return "MẤT KẾT NỐI"
-            case .maintenance:  return "BẢO TRÌ SEV-1"
+            case .maintenance:  return "SEV-1 BLACKOUT"
             }
         }
     }
@@ -172,7 +168,7 @@ final class ZeroAdminStore: ObservableObject {
             return ZeroClockFormat.mmss(graceRemainingSeconds)
         case .lockdown:
             if selectedMaintenanceDuration == .indefinite {
-                return "VÔ HẠN"
+                return "INDEFINITE"
             }
             return ZeroClockFormat.hhmmss(maintenanceRemainingSeconds)
         }
@@ -255,17 +251,16 @@ final class ZeroAdminStore: ObservableObject {
         customNoticeHeadlines[template] = headline.trimmingCharacters(in: .whitespacesAndNewlines)
         customNoticeBodies[template] = body.trimmingCharacters(in: .whitespacesAndNewlines)
         ZeroHaptics.success()
-        showToast("Đã lưu nội dung \(template.tabTitle)")
+        showToast("SAVED · \(template.tabTitle)")
     }
 
     func resetCustomNotice(for template: ZeroNoticeTemplate) {
         customNoticeHeadlines.removeValue(forKey: template)
         customNoticeBodies.removeValue(forKey: template)
         ZeroHaptics.light()
-        showToast("Đã khôi phục nội dung mặc định")
+        showToast("RESET DEFAULT BROADCAST")
     }
 
-    /// Kích hoạt từ thanh trượt an toàn khi đang ONLINE
     func triggerShutdownFromSlider() {
         if selectedGracePreset == .immediate {
             engageLockdownImmediately()
@@ -274,7 +269,6 @@ final class ZeroAdminStore: ObservableObject {
         }
     }
 
-    /// Pha 2: Bắt đầu đếm ngược chờ khóa app khách
     func startGraceCountdown(seconds: Int) {
         powerTimerTask?.cancel()
         graceRemainingSeconds = max(1, seconds)
@@ -282,7 +276,7 @@ final class ZeroAdminStore: ObservableObject {
             powerPhase = .countdown
         }
         ZeroHaptics.warning()
-        showToast("Đã phát lệnh đếm ngược \(ZeroClockFormat.mmss(graceRemainingSeconds)) trước khi khóa")
+        showToast("KILLSWITCH ARMED · T-MINUS \(ZeroClockFormat.mmss(graceRemainingSeconds))")
 
         powerTimerTask = Task {
             while !Task.isCancelled && self.powerPhase == .countdown {
@@ -299,7 +293,6 @@ final class ZeroAdminStore: ObservableObject {
         }
     }
 
-    /// Hủy đếm ngược quay lại CORE ONLINE
     func cancelGraceCountdown() {
         powerTimerTask?.cancel()
         powerTimerTask = nil
@@ -308,10 +301,9 @@ final class ZeroAdminStore: ObservableObject {
             powerPhase = .online
         }
         ZeroHaptics.success()
-        showToast("Đã hủy lệnh đếm ngược — Hệ thống tiếp tục chạy")
+        showToast("SEQUENCE ABORTED · REACTOR ONLINE")
     }
 
-    /// Pha 3: Sập cầu dao bảo trì SEV-1 khóa toàn bộ app khách
     func engageLockdownImmediately() {
         powerTimerTask?.cancel()
         powerTimerTask = nil
@@ -321,7 +313,7 @@ final class ZeroAdminStore: ObservableObject {
             powerPhase = .lockdown
         }
         ZeroHaptics.error()
-        showToast("CORE LOCKDOWN SEV-1 · Đã khóa toàn bộ App khách")
+        showToast("SEV-1 BLACKOUT · ALL CLIENTS SEALED")
 
         guard selectedMaintenanceDuration != .indefinite else { return }
 
@@ -336,7 +328,7 @@ final class ZeroAdminStore: ObservableObject {
                     if self.autoReopenOnFinish {
                         self.reopenServerFromLockdown(autoTriggered: true)
                     } else {
-                        self.showToast("Hết giờ bảo trì dự kiến — chờ Admin mở thủ công")
+                        self.showToast("BLACKOUT COMPLETE · AWAITING OVERRIDE")
                     }
                     return
                 }
@@ -344,7 +336,6 @@ final class ZeroAdminStore: ObservableObject {
         }
     }
 
-    /// Mở lại server trở về Pha 1 (CORE ONLINE)
     func reopenServerFromLockdown(autoTriggered: Bool = false) {
         powerTimerTask?.cancel()
         powerTimerTask = nil
@@ -355,7 +346,7 @@ final class ZeroAdminStore: ObservableObject {
             powerPhase = .online
         }
         ZeroHaptics.success()
-        showToast(autoTriggered ? "Hết giờ bảo trì · Đã tự động mở lại Server" : "CORE ONLINE · Đã mở lại toàn bộ App khách")
+        showToast(autoTriggered ? "AUTO-RESTORE · REACTOR CORE ONLINE" : "OVERRIDE ACCEPTED · ALL CLIENTS UNLOCKED")
     }
 
     // MARK: - Accounts Management
