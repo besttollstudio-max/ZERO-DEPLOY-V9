@@ -1,4 +1,4 @@
-name: Build Unsigned iOS IPA
+name: Build ZERO ADMIN Unsigned IPA
 
 on:
   push:
@@ -17,7 +17,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install XcodeGen
+      - name: Install XcodeGen (Fast)
         env:
           HOMEBREW_NO_AUTO_UPDATE: "1"
           HOMEBREW_NO_INSTALL_CLEANUP: "1"
@@ -26,7 +26,7 @@ jobs:
       - name: Generate Xcode project
         run: xcodegen generate
 
-      - name: Build unsigned Release app (ARM64)
+      - name: Build unsigned Release app (ARM64 · Fast Parallel)
         run: |
           xcodebuild \
             -project ZEROAdmin.xcodeproj \
@@ -34,29 +34,30 @@ jobs:
             -configuration Release \
             -sdk iphoneos \
             -arch arm64 \
+            -jobs "$(sysctl -n hw.ncpu)" \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             DEVELOPMENT_TEAM="" \
             ENABLE_BITCODE=NO \
-            -jobs "$(sysctl -n hw.ncpu)" \
             SWIFT_COMPILATION_MODE=singlefile \
             SWIFT_OPTIMIZATION_LEVEL=-Onone \
             GCC_OPTIMIZATION_LEVEL=0 \
             DEBUG_INFORMATION_FORMAT=dwarf \
             build
 
-      - name: Package unsigned IPA
+      - name: Package unsigned ZEROAdmin.ipa (Fast)
         run: |
           APP_PATH="build/Build/Products/Release-iphoneos/ZEROAdmin.app"
           test -d "$APP_PATH"
+          rm -rf Payload ZEROAdmin.ipa
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/ZEROAdmin.app
           zip -qry ZEROAdmin.ipa Payload
           ls -lh ZEROAdmin.ipa
 
-      - name: Upload IPA artifact
+      - name: Upload ZEROAdmin.ipa artifact
         uses: actions/upload-artifact@v4
         with:
           name: ZEROAdmin-unsigned-ipa

@@ -1,13 +1,12 @@
 import SwiftUI
 
-/// Card 3 (Chế độ chi tiết): Bố cục phẳng chuẩn bản cũ — không đóng hộp lồng bên trong.
+/// Card 3 (Chế độ chi tiết): Bố cục phẳng — không đóng hộp lồng bên trong.
 struct ZeroServerDetailView: View {
     @ObservedObject var store: ZeroAdminStore
     @State private var showClearConfirm: Bool = false
 
     var body: some View {
         VStack(spacing: 0) {
-            // Thanh tiêu đề phẳng giống bản mẫu: CHI TIẾT SERVER | ⚷ Khóa  ^ Gọn
             HStack(spacing: 14) {
                 Text("CHI TIẾT SERVER")
                     .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
@@ -52,12 +51,10 @@ struct ZeroServerDetailView: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 12)
 
-            // Đường kẻ ngang mảnh tách tiêu đề với danh sách thông số
             Rectangle()
                 .fill(ZeroTheme.hairline)
                 .frame(height: 1)
 
-            // 4 dòng thông số đặt trực tiếp trên nền card (không khung hộp con)
             VStack(spacing: 11) {
                 detailRow(
                     label: "Máy chủ",
@@ -84,7 +81,6 @@ struct ZeroServerDetailView: View {
             .padding(.top, 14)
             .padding(.bottom, 16)
 
-            // Nút đỏ Đăng xuất & Xóa khóa Keychain
             Button {
                 if store.isDeleteLocked {
                     ZeroHaptics.warning()

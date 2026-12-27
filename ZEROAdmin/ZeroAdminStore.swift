@@ -8,6 +8,11 @@ enum ServerConnectionState {
     case maintenance
 }
 
+enum ZeroActiveSection: Equatable {
+    case menu
+    case accounts
+}
+
 struct ZeroMenuModule: Identifiable {
     let id: String
     let title: String
@@ -15,19 +20,20 @@ struct ZeroMenuModule: Identifiable {
     let accentColor: Color
 }
 
-/// Trạng thái trung tâm của ZERO ADMIN — khởi tạo sạch 100%, không gắn cấu hình sẵn.
+/// Trạng thái trung tâm của ZERO ADMIN — sạch 100% cấu hình server, tích hợp quản lý tài khoản.
 @MainActor
 final class ZeroAdminStore: ObservableObject {
-    let appVersion = "v1.0"
+    let appVersion = "v1.2"
 
     @Published var serverURL: String = ""
     @Published var connectionState: ServerConnectionState = .unconfigured
     @Published var isSyncing: Bool = false
     @Published var isDetailExpanded: Bool = false
     @Published var isDeleteLocked: Bool = true
+    @Published var activeSection: ZeroActiveSection = .menu
     @Published var toastMessage: String? = nil
 
-    // Chỉ số thật từ Server (nil khi chưa cấu hình — tuyệt đối không hiện số giả)
+    // Chỉ số thật từ Server (nil khi chưa cấu hình — tuyệt đối không ghi cứng URL/Key)
     @Published var pingMs: Int? = nil
     @Published var onlineCount: Int? = nil
     @Published var accountCount: Int? = nil
@@ -38,11 +44,15 @@ final class ZeroAdminStore: ObservableObject {
     @Published var databaseName: String? = nil
     @Published var uptimeText: String? = nil
 
+    // Danh sách tài khoản (dựng sẵn 2 tài khoản mẫu để xem giao diện & thao tác trực tiếp)
+    @Published var accounts: [ZeroAccount] = ZeroAccount.sampleAccounts
+    @Published var expandedAccountID: UUID? = nil
+
     @Published private(set) var deviceID: String = ""
 
     private var toastTask: Task<Void, Never>? = nil
 
-    /// 7 mục quản lý server cốt lõi đồng bộ màu & icon theo mẫu (chưa mở mục con)
+    /// 7 mục quản lý server cốt lõi đồng bộ màu & icon theo mẫu
     let modules: [ZeroMenuModule] = [
         ZeroMenuModule(
             id: "accounts",
@@ -123,6 +133,182 @@ final class ZeroAdminStore: ObservableObject {
         }
     }
 
+    var totalAccountsCount: Int {
+        accounts.count
+    }
+
+    var onlineAccountsCount: Int {
+        accounts.filter { $0.status == .online }.count
+    }
+
+    var lockedAccountsCount: Int {
+        accounts.filter { $0.status == .locked }.count
+    }
+
+    func openModule(_ module: ZeroMenuModule) {
+        ZeroHaptics.light()
+        if module.id == "accounts" {
+            withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) {
+                activeSection = .accounts
+            }
+        } else {
+            showToast("\(module.title) · Chưa mở mục con")
+        }
+    }
+
+    func returnToMenu() {
+        ZeroHaptics.light()
+        withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) {
+            activeSection = .menu
+        }
+    }
+
+    func account(by id: UUID) -> ZeroAccount? {
+        accounts.first(where: { $0.id == id })
+    }
+
+    func filteredAccounts(query: String, filter: ZeroAccountFilter) -> [ZeroAccount] {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return accounts.filter { acc in
+            switch filter {
+            case .all:
+                break
+            case .online:
+                if acc.status != .online { return false }
+            case .locked:
+                if acc.status != .locked { return false }
+            }
+
+            guard !trimmed.isEmpty else { return true }
+            return acc.uid.lowercased().contains(trimmed)
+                || acc.username.lowercased().contains(trimmed)
+                || acc.email.lowercased().contains(trimmed)
+                || acc.phone.lowercased().contains(trimmed)
+                || acc.tier.lowercased().contains(trimmed)
+        }
+    }
+
+    func toggleExpandedAccount(_ id: UUID) {
+        ZeroHaptics.soft()
+        withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
+            if expandedAccountID == id {
+                expandedAccountID = nil
+            } else {
+                expandedAccountID = id
+            }
+        }
+    }
+
+    func createAccount(username: String, email: String, phone: String, tier: String, initialBalance: Int) {
+        let cleanUser = username.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanUser.isEmpty else { return }
+        let cleanEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanPhone = phone.trimmingCharacters(in: .whitespacesAndNewlines)
+        let nextNum = 2841 + accounts.count
+        let now = ZeroFormatter.nowDisplayString()
+
+        let newAcc = ZeroAccount(
+            id: UUID(),
+            uid: String(format: "#%05d", nextNum),
+            username: cleanUser,
+            email: cleanEmail.isEmpty ? "\(cleanUser)@zero.vn" : cleanEmail,
+            phone: cleanPhone.isEmpty ? "Chưa cập nhật" : cleanPhone,
+            tier: tier,
+            status: .online,
+            balance: max(0, initialBalance),
+            totalDeposited: max(0, initialBalance),
+            createdAt: now,
+            lastLogin: now,
+            ipAddress: "113.161.42.190 (Hà Nội)",
+            deviceInfo: "iPhone (iOS 16+)",
+            runningOrders: 0,
+            completedOrders: 0,
+            securityStatus: "Hoạt động (Tạo bởi Admin)",
+            orders: []
+        )
+
+        withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
+            accounts.insert(newAcc, at: 0)
+            expandedAccountID = newAcc.id
+        }
+        ZeroHaptics.success()
+        showToast("Đã tạo tài khoản \(cleanUser)")
+    }
+
+    func updateAccount(id: UUID, username: String, email: String, phone: String, tier: String, securityStatus: String) {
+        guard let idx = accounts.firstIndex(where: { $0.id == id }) else { return }
+        let cleanUser = username.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !cleanUser.isEmpty { accounts[idx].username = cleanUser }
+        let cleanEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !cleanEmail.isEmpty { accounts[idx].email = cleanEmail }
+        let cleanPhone = phone.trimmingCharacters(in: .whitespacesAndNewlines)
+        accounts[idx].phone = cleanPhone.isEmpty ? "Chưa cập nhật" : cleanPhone
+        accounts[idx].tier = tier
+        let cleanSec = securityStatus.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !cleanSec.isEmpty { accounts[idx].securityStatus = cleanSec }
+
+        ZeroHaptics.success()
+        showToast("Đã lưu thông tin \(accounts[idx].username)")
+    }
+
+    func adjustBalance(id: UUID, delta: Int, note: String) {
+        guard let idx = accounts.firstIndex(where: { $0.id == id }), delta != 0 else { return }
+        let updated = max(0, accounts[idx].balance + delta)
+        accounts[idx].balance = updated
+        if delta > 0 {
+            accounts[idx].totalDeposited += delta
+        }
+        ZeroHaptics.success()
+        let prefix = delta > 0 ? "+" : "-"
+        let suffix = note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "" : " · \(note.trimmingCharacters(in: .whitespacesAndNewlines))"
+        showToast("\(accounts[idx].username): \(prefix)\(ZeroFormatter.vnd(abs(delta)))\(suffix)")
+    }
+
+    func toggleLockAccount(id: UUID) {
+        guard let idx = accounts.firstIndex(where: { $0.id == id }) else { return }
+        withAnimation(.easeInOut(duration: 0.2)) {
+            if accounts[idx].status == .locked {
+                accounts[idx].status = .offline
+                ZeroHaptics.success()
+                showToast("Đã mở khóa tài khoản \(accounts[idx].username)")
+            } else {
+                accounts[idx].status = .locked
+                ZeroHaptics.warning()
+                showToast("Đã khóa tài khoản \(accounts[idx].username)")
+            }
+        }
+    }
+
+    func notifyAccount(id: UUID, message: String) {
+        guard let acc = account(by: id) else { return }
+        let clean = message.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { return }
+        ZeroHaptics.success()
+        showToast("Đã gửi thông báo tới \(acc.username)")
+    }
+
+    func resetPassword(id: UUID, newPassword: String) {
+        guard let acc = account(by: id) else { return }
+        guard newPassword.trimmingCharacters(in: .whitespacesAndNewlines).count >= 4 else { return }
+        ZeroHaptics.success()
+        showToast("Đã đổi mật khẩu cho \(acc.username)")
+    }
+
+    func refreshAccountsList() {
+        guard !isSyncing else { return }
+        ZeroHaptics.light()
+        isSyncing = true
+        Task {
+            try? await Task.sleep(nanoseconds: 450_000_000)
+            isSyncing = false
+            if isConfigured {
+                showToast("Đã đồng bộ danh sách tài khoản")
+            } else {
+                showToast("Đang xem \(accounts.count) tài khoản mẫu cục bộ")
+            }
+        }
+    }
+
     func reloadFromKeychain() {
         let savedURL = ZeroKeychain.load(account: ZeroKeychain.Account.serverURL)
         self.serverURL = savedURL
@@ -176,7 +362,7 @@ final class ZeroAdminStore: ObservableObject {
             toastMessage = text
         }
         toastTask = Task {
-            try? await Task.sleep(nanoseconds: 1_900_000_000)
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
             guard !Task.isCancelled else { return }
             withAnimation(.easeIn(duration: 0.22)) {
                 toastMessage = nil

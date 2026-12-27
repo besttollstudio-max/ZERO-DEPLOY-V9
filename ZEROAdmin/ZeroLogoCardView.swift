@@ -47,7 +47,6 @@ struct ZeroLogoCardView: View {
                 .frame(height: 1)
                 .padding(.horizontal, 14)
 
-            // Dòng chữ phụ phối màu đúng mẫu: ZERO trắng · ADMIN cyan · CONTROL CORE xám
             HStack(spacing: 6) {
                 Text("ZERO")
                     .font(.system(size: 11, weight: .bold, design: .monospaced))
@@ -91,7 +90,6 @@ struct ZeroLogoCardView: View {
         let dotDiameter = max(2.2, cell * 0.67)
         let halfDot = dotDiameter * 0.5
 
-        // Chu kỳ 4.0 giây: 1.7s quét mượt trái → phải + 2.3s nghỉ dịu
         let cycle: Double = 4.0
         let sweepDur: Double = 1.7
         let phase = elapsed.truncatingRemainder(dividingBy: cycle)

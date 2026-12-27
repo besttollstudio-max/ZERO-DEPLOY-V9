@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Card 3: Khu QUẢN LÝ SERVER bọc trong thẻ card viền bo góc + vạch dọc màu bên trái mỗi dòng giống hệt mẫu
+/// Card 3: Khu QUẢN LÝ SERVER bọc trong thẻ card viền bo góc + vạch dọc màu bên trái mỗi dòng
 struct ZeroServerMenuSectionView: View {
     @ObservedObject var store: ZeroAdminStore
 
@@ -40,11 +40,9 @@ struct ZeroServerMenuSectionView: View {
                 VStack(spacing: 7) {
                     ForEach(store.modules) { item in
                         Button {
-                            ZeroHaptics.light()
-                            store.showToast("\(item.title) · Chưa mở mục con")
+                            store.openModule(item)
                         } label: {
                             HStack(spacing: 10) {
-                                // Vạch dọc màu nhấn sát mép trái giống mẫu
                                 RoundedRectangle(cornerRadius: 1.5, style: .continuous)
                                     .fill(item.accentColor)
                                     .frame(width: 2.5, height: 18)
@@ -60,6 +58,20 @@ struct ZeroServerMenuSectionView: View {
                                     .lineLimit(1)
 
                                 Spacer(minLength: 8)
+
+                                if item.id == "accounts" {
+                                    Text("\(store.totalAccountsCount)")
+                                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                                        .foregroundColor(ZeroTheme.cyan)
+                                        .padding(.horizontal, 7)
+                                        .padding(.vertical, 2)
+                                        .background(ZeroTheme.badgeCyanBg)
+                                        .clipShape(Capsule())
+                                        .overlay(
+                                            Capsule()
+                                                .strokeBorder(ZeroTheme.borderCyan.opacity(0.75), lineWidth: 1)
+                                        )
+                                }
 
                                 Image(systemName: "chevron.right")
                                     .font(.system(size: 10.5, weight: .semibold))

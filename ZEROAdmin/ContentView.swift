@@ -8,23 +8,29 @@ struct ContentView: View {
             ZeroTheme.bgOuter
                 .ignoresSafeArea()
 
-            // Khung viền bo góc lớn tràn sát mép màn hình chuẩn iPhone
+            // Bố cục thoáng không viền khung ngoài: giữ cố định Logo + Trạng Thái Server phía trên
             VStack(spacing: 10) {
                 ZeroLogoCardView()
 
                 ZeroStatusCardView(store: store)
 
-                // Khu chuyển cảnh có cắt viền gọn:
-                // - Mở CHI TIẾT SERVER: trượt từ trên xuống (.top)
-                // - Cuộn gọn lại: QUẢN LÝ SERVER trượt từ trái sang phải (.leading) xuất hiện lại giống hệt video
                 ZStack {
                     if store.isDetailExpanded {
                         ZeroServerDetailView(store: store)
-                            .zIndex(2)
+                            .zIndex(3)
                             .transition(
                                 .asymmetric(
                                     insertion: .move(edge: .top).combined(with: .opacity),
                                     removal: .move(edge: .top).combined(with: .opacity)
+                                )
+                            )
+                    } else if store.activeSection == .accounts {
+                        ZeroAccountListView(store: store)
+                            .zIndex(2)
+                            .transition(
+                                .asymmetric(
+                                    insertion: .move(edge: .trailing).combined(with: .opacity),
+                                    removal: .move(edge: .trailing).combined(with: .opacity)
                                 )
                             )
                     } else {
@@ -33,26 +39,20 @@ struct ContentView: View {
                             .transition(
                                 .asymmetric(
                                     insertion: .move(edge: .leading).combined(with: .opacity),
-                                    removal: .move(edge: .bottom).combined(with: .opacity)
+                                    removal: .move(edge: .leading).combined(with: .opacity)
                                 )
                             )
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .clipped()
-                .animation(.spring(response: 0.36, dampingFraction: 0.84), value: store.isDetailExpanded)
+                .animation(.spring(response: 0.36, dampingFraction: 0.85), value: store.isDetailExpanded)
+                .animation(.spring(response: 0.34, dampingFraction: 0.86), value: store.activeSection)
             }
-            .padding(10)
+            .padding(.horizontal, 12)
+            .padding(.top, 6)
+            .padding(.bottom, 8)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background(ZeroTheme.bgOuter)
-            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .strokeBorder(ZeroTheme.borderOuter, lineWidth: 1)
-            )
-            .padding(.horizontal, 8)
-            .padding(.top, 4)
-            .padding(.bottom, 6)
 
             if let message = store.toastMessage {
                 VStack {

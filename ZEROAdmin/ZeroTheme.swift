@@ -8,15 +8,23 @@ enum ZeroTheme {
     static let bgInner       = Color(red: 18/255, green: 21/255, blue: 28/255)   // #12151C
     static let bgRow         = Color(red: 23/255, green: 27/255, blue: 36/255)   // #171B24
     static let bgInput       = Color(red: 26/255, green: 30/255, blue: 40/255)   // #1A1E28
+    static let bgAvatar      = Color(red: 36/255, green: 42/255, blue: 56/255)   // #242A38
 
     // Nền Badge
     static let badgeRedBg    = Color(red: 46/255, green: 20/255, blue: 26/255)   // #2E141A
+    static let badgeGreenBg  = Color(red: 18/255, green: 44/255, blue: 34/255)   // #122C22
+    static let badgeCyanBg   = Color(red: 18/255, green: 42/255, blue: 54/255)   // #122A36
+    static let badgeAmberBg  = Color(red: 46/255, green: 38/255, blue: 18/255)   // #2E2612
 
     // Viền & Đường kẻ
     static let borderOuter   = Color(red: 46/255, green: 52/255, blue: 66/255)   // #2E3442
     static let borderCard    = Color(red: 50/255, green: 56/255, blue: 70/255)   // #323846
     static let borderRow     = Color(red: 44/255, green: 50/255, blue: 64/255)   // #2C3240
+    static let borderActive  = Color(red: 62/255, green: 72/255, blue: 92/255)   // #3E485C
     static let borderRed     = Color(red: 112/255, green: 42/255, blue: 52/255)  // #702A34
+    static let borderGreen   = Color(red: 44/255, green: 116/255, blue: 82/255)  // #2C7452
+    static let borderCyan    = Color(red: 52/255, green: 136/255, blue: 168/255) // #3488A8
+    static let borderAmber   = Color(red: 120/255, green: 96/255, blue: 38/255)  // #786026
     static let hairline      = Color(red: 36/255, green: 41/255, blue: 54/255)   // #242936
 
     // Chữ & Nhấn màu
@@ -45,6 +53,11 @@ enum ZeroHaptics {
     static func light() {
         let gen = UIImpactFeedbackGenerator(style: .light)
         gen.impactOccurred()
+    }
+
+    static func success() {
+        let gen = UINotificationFeedbackGenerator()
+        gen.notificationOccurred(.success)
     }
 
     static func warning() {

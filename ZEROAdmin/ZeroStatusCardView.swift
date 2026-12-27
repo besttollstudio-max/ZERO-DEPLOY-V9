@@ -16,7 +16,6 @@ struct ZeroStatusCardView: View {
             let timeStr = Self.clockFormatter.string(from: timeline.date)
 
             VStack(spacing: 0) {
-                // Tầng 1: Trạng thái server + phiên bản · (ping thật nếu có) · đồng hồ realtime
                 HStack(spacing: 8) {
                     if store.isSyncing {
                         ProgressView()
@@ -66,12 +65,11 @@ struct ZeroStatusCardView: View {
                     .fill(ZeroTheme.hairline)
                     .frame(height: 1)
 
-                // Tầng 2: Luôn hiển thị 5 nhãn ONL | TK | ĐƠN | DV | THƯ (không gắn số giả khi chưa cấu hình)
                 HStack(spacing: 0) {
                     metricCell(
                         label: "ONL",
                         value: store.isConfigured ? store.onlineCount.map(String.init) : nil,
-                        valueColor: ZeroTheme.cyan
+                        valueColor: ZeroTheme.green
                     )
                     verticalDivider
                     metricCell(
@@ -102,7 +100,6 @@ struct ZeroStatusCardView: View {
                 .padding(.bottom, 6)
                 .padding(.horizontal, 4)
 
-                // Thanh nắm mảnh gợi ý chạm mở / cuộn CHI TIẾT SERVER
                 Capsule()
                     .fill(store.isDetailExpanded ? ZeroTheme.cyan.opacity(0.6) : ZeroTheme.borderCard)
                     .frame(width: 28, height: 2.5)
