@@ -8,165 +8,144 @@ struct ZeroServerMenuSectionView: View {
         let theme = store.currentTheme
         let isHazard = store.powerPhase.isHazardVisible
 
-        VStack(spacing: 0) {
+        VStack(spacing: 6) {
+            // Dải phân khu công nghiệp toàn chiều rộng có sọc hazard 2 đầu + nút đồng bộ gọn
+            ZeroHazardChevronBanner(
+                text: isHazard ? "SEV-1 EMERGENCY COMMAND · ACTIVE" : theme.hubBannerTitle,
+                primary: isHazard ? palette.primaryAccent : (theme == .tactical ? ZeroTheme.hazardYellow : palette.primaryAccent),
+                secondary: palette.secondaryAccent,
+                height: 22,
+                showSyncButton: true,
+                isSyncing: store.isSyncing,
+                onSync: { store.triggerSync() }
+            )
+
             if isHazard {
-                ZeroHazardStripeBar(
-                    height: 6.5,
-                    speed: store.powerPhase == .lockdown ? 38.0 : 26.0
-                )
+                alertStatusStrip
             }
 
-            VStack(spacing: 8) {
-                // Hub Header Bar
-                hubHeaderBar(palette: palette, theme: theme)
+            // Cụm khối giáp độc lập [01] -> [07] cuộn mượt (không lồng trong 1 hộp bo tròn thừa!)
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(spacing: 8) {
+                    // [01] HERO: CORE POWER & EMERGENCY KILLSWITCH
+                    heroPowerArmorPlate(palette: palette, theme: theme)
 
-                if isHazard {
-                    alertStatusStrip
-                }
+                    // [02] GIÁM SÁT & TIẾN ĐỘ ĐƠN CHẠY (đồ thị kép toàn chiều rộng)
+                    telemetryMonitorArmorPlate(palette: palette, theme: theme)
 
-                ScrollView(.vertical, showsIndicators: false) {
-                    VStack(spacing: 9) {
-                        // [01] Khối lớn nổi bật nhất: CORE POWER & KILLSWITCH
-                        heroPowerBlock(palette: palette, theme: theme)
-
-                        // [02] Khối GIÁM SÁT & TIẾN ĐỘ ĐƠN CHẠY kèm đồ thị đường vector mini
-                        telemetryMonitorBlock(palette: palette, theme: theme)
-
-                        // Hàng 2 ô song song: [03] QUẢN LÝ TÀI KHOẢN & [04] QUẢN LÝ DỊCH VỤ
-                        HStack(spacing: 8) {
-                            accountsTile(palette: palette, theme: theme)
-                            servicesTile(palette: palette, theme: theme)
-                        }
-
-                        // [05] CẤU HÌNH SERVER & KEYCHAIN VAULT
-                        compactModuleCard(
-                            code: "05",
-                            title: "CẤU HÌNH SERVER & KEYCHAIN VAULT",
-                            subtitle: "HOST: \(store.displayServerHost) · KEYCHAIN ENCRYPTED",
-                            icon: "gearshape.2.fill",
-                            accent: theme == .tactical ? ZeroTheme.red : (theme == .quantum ? ZeroTheme.quantumCyan : ZeroTheme.cyan),
-                            badge: "VAULT",
-                            showHazardHeader: false,
-                            palette: palette,
-                            theme: theme
-                        ) {
-                            store.openModule(id: "config")
-                        }
-
-                        // [06] THÔNG BÁO & PUSH REALTIME
-                        compactModuleCard(
-                            code: "06",
-                            title: "THÔNG BÁO & PUSH REALTIME",
-                            subtitle: "BROADCAST ENGINE · LIVE DISPATCH READY",
-                            icon: "megaphone.fill",
-                            accent: theme == .quantum ? ZeroTheme.amber : ZeroTheme.hazardYellow,
-                            badge: "PUSH",
-                            showHazardHeader: true,
-                            palette: palette,
-                            theme: theme
-                        ) {
-                            store.openModule(id: "updates")
-                        }
-
-                        // [07] HỘP THƯ BẢO MẬT
-                        compactModuleCard(
-                            code: "07",
-                            title: "HỘP THƯ BẢO MẬT",
-                            subtitle: store.isConfigured
-                                ? "ENCRYPTED INBOX · \(store.unreadMailCount ?? 0) CHƯA ĐỌC"
-                                : "ENCRYPTED INBOX · STANDBY",
-                            icon: "shield.lefthalf.filled",
-                            accent: theme == .quantum ? ZeroTheme.quantumPurple : (theme == .tactical ? ZeroTheme.amber : ZeroTheme.slate),
-                            badge: store.isConfigured ? "\(store.unreadMailCount ?? 0)" : "SECURE",
-                            showHazardHeader: false,
-                            palette: palette,
-                            theme: theme
-                        ) {
-                            store.openModule(id: "mailbox")
-                        }
+                    // [03] TÀI KHOẢN & [04] DỊCH VỤ (hàng 2 ô song song)
+                    HStack(spacing: 7) {
+                        accountsArmorTile(palette: palette, theme: theme)
+                        servicesArmorTile(palette: palette, theme: theme)
                     }
-                    .padding(.vertical, 2)
-                }
-            }
-            .padding(11)
 
-            if isHazard {
-                ZeroHazardStripeBar(
-                    height: 6.5,
-                    speed: store.powerPhase == .lockdown ? 38.0 : 26.0
-                )
+                    // [05] CẤU HÌNH SERVER & KEYCHAIN VAULT
+                    wideModuleArmorPlate(
+                        iconHeader: "gearshape.2.fill",
+                        headerTitle: "[05] CẤU HÌNH HỆ THỐNG & CORE VAULT",
+                        mainTitle: "CẤU HÌNH SERVER & KEYCHAIN VAULT",
+                        subtitle: "HOST: \(store.displayServerHost) · KEYCHAIN",
+                        bracketTag: "[ SECURE KEYCHAIN VAULT · ENCRYPTED ]",
+                        accent: wideAccent(id: "config", palette: palette, theme: theme),
+                        secondary: palette.primaryAccent,
+                        hazardFullHeader: false,
+                        showHazardTicks: false,
+                        iconKind: .gearLock,
+                        cut: theme.chamferSize - 1,
+                        leftPillar: true
+                    ) {
+                        store.openModule(id: "config")
+                    }
+
+                    // [06] THÔNG BÁO & PUSH REALTIME (Header có sọc cảnh báo toàn phần)
+                    wideModuleArmorPlate(
+                        iconHeader: "megaphone.fill",
+                        headerTitle: "[06] THÔNG BÁO & PUSH REALTIME",
+                        mainTitle: "THÔNG BÁO & PHÁT TIN REALTIME",
+                        subtitle: "PUSH ENGINE: READY · BROADCAST ARMED",
+                        bracketTag: "[ PRIORITY PUSH: BROADCAST READY ]",
+                        accent: wideAccent(id: "updates", palette: palette, theme: theme),
+                        secondary: ZeroTheme.red,
+                        hazardFullHeader: true,
+                        showHazardTicks: false,
+                        iconKind: .speaker,
+                        cut: theme.chamferSize - 1,
+                        leftPillar: false
+                    ) {
+                        store.openModule(id: "updates")
+                    }
+
+                    // [07] HỘP THƯ BẢO MẬT
+                    wideModuleArmorPlate(
+                        iconHeader: "shield.lefthalf.filled",
+                        headerTitle: "[07] HỘP THƯ BẢO MẬT",
+                        mainTitle: "HỘP THƯ MÃ HÓA & CẢNH BÁO",
+                        subtitle: store.isConfigured
+                            ? "ENCRYPTED INBOX · \(store.unreadMailCount ?? 0) CHƯA ĐỌC"
+                            : "ENCRYPTED INBOX · STANDBY",
+                        bracketTag: "[ SECURE RELAY · ZERO TRUST ]",
+                        accent: wideAccent(id: "mailbox", palette: palette, theme: theme),
+                        secondary: palette.primaryAccent,
+                        hazardFullHeader: false,
+                        showHazardTicks: true,
+                        iconKind: .shield,
+                        cut: theme.chamferSize - 1,
+                        leftPillar: true
+                    ) {
+                        store.openModule(id: "mailbox")
+                    }
+                }
+                .padding(.horizontal, 2)
+                .padding(.top, 1)
+                .padding(.bottom, 4)
             }
+
+            // Dải chân trang HUD chuẩn điện ảnh
+            ZeroHazardChevronBanner(
+                text: isHazard ? "EMERGENCY LOCKOUT ACTIVE · ADMIN OVERRIDE ONLY" : theme.footerBannerTitle,
+                primary: isHazard ? ZeroTheme.red : (theme == .tactical ? ZeroTheme.hazardYellow : palette.primaryAccent),
+                secondary: palette.secondaryAccent,
+                height: 19,
+                showSyncButton: false
+            )
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(palette.cardTintBackground)
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(
-            ZStack {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(palette.cardBorder, lineWidth: 1.15)
-                ZeroHUDCornerBrackets(
-                    color: palette.bracketColor.opacity(0.75),
-                    secondaryColor: palette.secondaryBracketColor.opacity(0.75),
-                    length: 8,
-                    lineWidth: theme == .tactical ? 1.8 : 1.2,
-                    inset: 4
-                )
-            }
-        )
     }
 
-    private func hubHeaderBar(palette: ZeroHUDPalette, theme: ZeroHUDTheme) -> some View {
-        HStack(spacing: 6) {
-            RoundedRectangle(cornerRadius: 1.5, style: .continuous)
-                .fill(palette.primaryAccent)
-                .frame(width: 3, height: 13)
-                .shadow(color: palette.primaryAccent.opacity(0.8), radius: 3)
+    private enum WideIconKind {
+        case gearLock
+        case speaker
+        case shield
+    }
 
-            Text(store.powerPhase.isHazardVisible ? "SEV-1 EMERGENCY COMMAND" : theme.hubBannerTitle)
-                .font(.system(size: 9.8, weight: .heavy, design: .monospaced))
-                .tracking(0.5)
-                .foregroundColor(store.powerPhase.isHazardVisible ? palette.primaryAccent : ZeroTheme.textSecondary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.72)
-
-            Spacer(minLength: 4)
-
-            Button {
-                store.triggerSync()
-            } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: "arrow.clockwise")
-                        .font(.system(size: 10.5, weight: .semibold))
-                        .rotationEffect(.degrees(store.isSyncing ? 360 : 0))
-                        .animation(
-                            store.isSyncing
-                                ? .linear(duration: 0.7).repeatForever(autoreverses: false)
-                                : .default,
-                            value: store.isSyncing
-                        )
-                    Text("Đồng bộ")
-                        .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
-                }
-                .foregroundColor(palette.primaryAccent)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .background(ZeroTheme.bgRow)
-                .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .strokeBorder(palette.primaryAccent.opacity(0.4), lineWidth: 0.9)
-                )
+    private func wideAccent(id: String, palette: ZeroHUDPalette, theme: ZeroHUDTheme) -> Color {
+        if store.powerPhase.isHazardVisible { return palette.primaryAccent }
+        switch id {
+        case "config":
+            switch theme {
+            case .classic:  return ZeroTheme.cyan
+            case .tactical: return ZeroTheme.emberOrange
+            case .quantum:  return ZeroTheme.quantumCyan
             }
-            .buttonStyle(.plain)
+        case "updates":
+            switch theme {
+            case .classic:  return ZeroTheme.hazardYellow
+            case .tactical: return ZeroTheme.red
+            case .quantum:  return ZeroTheme.amber
+            }
+        default:
+            switch theme {
+            case .classic:  return ZeroTheme.slate
+            case .tactical: return ZeroTheme.amber
+            case .quantum:  return ZeroTheme.quantumPurple
+            }
         }
-        .padding(.horizontal, 2)
     }
 
-    // MARK: - Alert Strip (khi Countdown / Blackout)
+    // MARK: - Alert Strip (Countdown / Blackout)
     private var alertStatusStrip: some View {
         let isLockdown = store.powerPhase == .lockdown
         let tint = isLockdown ? ZeroTheme.neonRed : ZeroTheme.hazardYellow
-        let bg = isLockdown ? ZeroTheme.badgeRedBg : ZeroTheme.badgeAmberBg
         let border = isLockdown ? ZeroTheme.red : ZeroTheme.hazardYellow
         let timeLabel = store.statusCountdownPill ?? "00:00"
         let text = isLockdown
@@ -180,14 +159,14 @@ struct ZeroServerMenuSectionView: View {
                 let pulse = 0.45 + 0.55 * sin(timeline.date.timeIntervalSinceReferenceDate * 6.5)
                 HStack(spacing: 7) {
                     Image(systemName: isLockdown ? "exclamationmark.triangle.fill" : "timer")
-                        .font(.system(size: 11, weight: .bold))
+                        .font(.system(size: 10.5, weight: .heavy))
                         .foregroundColor(tint)
 
                     Text(text)
-                        .font(.system(size: 9.8, weight: .heavy, design: .monospaced))
+                        .font(.system(size: 9.4, weight: .heavy, design: .monospaced))
                         .foregroundColor(tint)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.72)
+                        .minimumScaleFactor(0.70)
                         .monospacedDigit()
 
                     Spacer(minLength: 4)
@@ -195,29 +174,40 @@ struct ZeroServerMenuSectionView: View {
                     Circle()
                         .fill(tint.opacity(pulse))
                         .frame(width: 7, height: 7)
-                        .shadow(color: tint.opacity(0.95 * pulse), radius: 5)
+                        .shadow(color: tint.opacity(pulse), radius: 5)
                 }
                 .padding(.horizontal, 10)
-                .padding(.vertical, 8)
-                .background(bg.opacity(0.92))
-                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .padding(.vertical, 7)
+                .background(isLockdown ? ZeroTheme.badgeRedBg : ZeroTheme.badgeAmberBg)
+                .clipShape(ZeroChamferedShape(cut: 6))
                 .overlay(
-                    RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .strokeBorder(border.opacity(0.75 + 0.25 * pulse), lineWidth: 1.15)
+                    ZeroChamferedShape(cut: 6)
+                        .stroke(border.opacity(0.75 + 0.25 * pulse), lineWidth: 1.2)
                 )
-                .shadow(color: border.opacity(0.24 * pulse), radius: 6)
             }
         }
         .buttonStyle(.plain)
     }
 
-    // MARK: - [01] CORE POWER & KILLSWITCH (Hero Block)
-    private func heroPowerBlock(palette: ZeroHUDPalette, theme: ZeroHUDTheme) -> some View {
+    // MARK: - [01] HERO: CORE POWER & EMERGENCY KILLSWITCH
+    private func heroPowerArmorPlate(palette: ZeroHUDPalette, theme: ZeroHUDTheme) -> some View {
         let phase = store.powerPhase
-        let accent: Color = {
+        let headerAccent: Color = {
             switch phase {
             case .lockdown:  return ZeroTheme.red
             case .countdown: return ZeroTheme.hazardYellow
+            case .online:
+                switch theme {
+                case .classic:  return ZeroTheme.hazardYellow
+                case .tactical: return ZeroTheme.hazardYellow
+                case .quantum:  return ZeroTheme.quantumCyan
+                }
+            }
+        }()
+        let bodyAccent: Color = {
+            switch phase {
+            case .lockdown:  return ZeroTheme.red
+            case .countdown: return ZeroTheme.amber
             case .online:
                 switch theme {
                 case .classic:  return ZeroTheme.green
@@ -226,14 +216,14 @@ struct ZeroServerMenuSectionView: View {
                 }
             }
         }()
-        let barAccent: Color = {
+        let secAccent: Color = {
             switch phase {
             case .lockdown:  return ZeroTheme.neonRed
-            case .countdown: return ZeroTheme.red
+            case .countdown: return ZeroTheme.hazardYellow
             case .online:
                 switch theme {
-                case .classic:  return ZeroTheme.hazardYellow
-                case .tactical: return ZeroTheme.hazardYellow
+                case .classic:  return ZeroTheme.green
+                case .tactical: return ZeroTheme.red
                 case .quantum:  return ZeroTheme.quantumPurple
                 }
             }
@@ -245,137 +235,145 @@ struct ZeroServerMenuSectionView: View {
             case .lockdown:  return "SEALED"
             }
         }()
+        let protocolTag: String = {
+            switch phase {
+            case .online:    return "[ LOCKDOWN PROTOCOL: ARMED ]"
+            case .countdown: return "[ PURGE T-MINUS: \(ZeroClockFormat.mmss(store.graceRemainingSeconds)) ]"
+            case .lockdown:  return "[ SEV-1 BLACKOUT · HTTP 503 ]"
+            }
+        }()
         let subLine: String = {
             switch phase {
             case .online:    return "REACTOR NOMINAL · SEV-1 READY"
-            case .countdown: return "PURGE ARMED · T-MINUS \(ZeroClockFormat.mmss(store.graceRemainingSeconds))"
-            case .lockdown:  return "ALL CLIENT APPS SEALED · HTTP 503"
+            case .countdown: return "BROADCAST LIVE · SEALING CLIENTS"
+            case .lockdown:  return "ALL CLIENT APPS SEALED"
             }
         }()
+        let cut = theme.chamferSize
 
         return Button {
             store.openModule(id: "power")
         } label: {
-            TimelineView(.animation(minimumInterval: 1.0 / 24.0)) { timeline in
-                let pulse = 0.5 + 0.5 * sin(timeline.date.timeIntervalSinceReferenceDate * (phase == .online ? 2.6 : 5.6))
+            ZStack {
+                ZeroTacticalGlassBackdrop(
+                    accent: bodyAccent,
+                    secondaryAccent: headerAccent,
+                    showCircuit: theme == .quantum && phase == .online,
+                    radialOrigin: UnitPoint(x: 0.14, y: 0.56)
+                )
 
-                ZStack {
-                    ZeroTacticalGlassBackdrop(
-                        accent: accent,
-                        secondaryAccent: barAccent,
-                        showCircuit: theme == .quantum && phase == .online,
-                        radialOrigin: UnitPoint(x: 0.16, y: 0.5)
+                VStack(spacing: 0) {
+                    ZeroArmorHeaderBar(
+                        icon: phase == .lockdown ? "lock.shield.fill" : "power",
+                        title: "[01] CORE POWER & EMERGENCY KILLSWITCH",
+                        accent: headerAccent,
+                        rightBadge: badgeText,
+                        showHazardTicks: true,
+                        tintOpacity: 0.24,
+                        barHeight: 23
                     )
 
-                    VStack(spacing: 8) {
-                        // Top module code header
-                        HStack(spacing: 6) {
-                            Image(systemName: phase == .lockdown ? "lock.shield.fill" : "power")
-                                .font(.system(size: 11, weight: .heavy))
-                                .foregroundColor(barAccent)
-                            Text("[01] CORE POWER & KILLSWITCH")
-                                .font(.system(size: 9.8, weight: .heavy, design: .monospaced))
-                                .tracking(0.4)
-                                .foregroundColor(barAccent)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.76)
+                    HStack(spacing: 10) {
+                        // Biểu tượng phóng xạ rực sáng (lớn 54pt!)
+                        ZeroRadiationEmblemView(
+                            phase: phase,
+                            size: 52,
+                            onlineTheme: theme
+                        )
+                        .padding(.leading, 2)
 
-                            Spacer(minLength: 4)
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack(spacing: 5) {
+                                Text(phase.menuTitle)
+                                    .font(.system(size: 12.6, weight: .heavy, design: .monospaced))
+                                    .foregroundColor(ZeroTheme.textWhite)
+                                    .shadow(color: bodyAccent.opacity(0.65), radius: 4)
+                                    .lineLimit(1)
+                                Spacer(minLength: 2)
+                            }
 
                             HStack(spacing: 4) {
                                 Circle()
-                                    .fill(accent)
-                                    .frame(width: 5.5, height: 5.5)
-                                Text(badgeText)
-                                    .font(.system(size: 9.2, weight: .heavy, design: .monospaced))
-                                    .foregroundColor(accent)
-                                    .monospacedDigit()
-                            }
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 2.5)
-                            .background(Color.black.opacity(0.45))
-                            .clipShape(Capsule())
-                            .overlay(
-                                Capsule()
-                                    .strokeBorder(accent.opacity(0.8), lineWidth: 0.9)
-                            )
-                        }
-
-                        // Main body: Radiation Emblem + Phase Title + ECG + CONTROL >
-                        HStack(spacing: 10) {
-                            ZeroRadiationEmblemView(
-                                phase: phase,
-                                size: 46,
-                                onlineTheme: theme
-                            )
-
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(phase.menuTitle)
-                                    .font(.system(size: 13.5, weight: .heavy, design: .monospaced))
-                                    .foregroundColor(phase == .online ? ZeroTheme.textWhite : barAccent)
-                                    .shadow(color: accent.opacity(0.55), radius: 4)
-                                    .lineLimit(1)
-
+                                    .fill(bodyAccent)
+                                    .frame(width: 5, height: 5)
+                                    .shadow(color: bodyAccent, radius: 3)
                                 Text(subLine)
-                                    .font(.system(size: 9.0, weight: .semibold, design: .monospaced))
+                                    .font(.system(size: 8.2, weight: .bold, design: .monospaced))
                                     .foregroundColor(ZeroTheme.textSecondary)
                                     .lineLimit(1)
                                     .minimumScaleFactor(0.72)
-                                    .monospacedDigit()
+                            }
 
-                                HStack(spacing: 7) {
-                                    ZeroECGWaveformView(
-                                        phase: phase,
-                                        width: 84,
-                                        height: 24,
-                                        onlineTheme: theme
-                                    )
+                            // Sóng nhịp tim ECG rực sáng TRẢI HẾT CHIỀU NGANG!
+                            ZeroFullWidthECGView(
+                                phase: phase,
+                                waveColor: bodyAccent,
+                                secondaryColor: secAccent,
+                                height: 30,
+                                isQuantumSine: theme == .quantum
+                            )
 
-                                    Spacer(minLength: 2)
-
-                                    HStack(spacing: 3) {
-                                        Image(systemName: "bolt.fill")
-                                            .font(.system(size: 9, weight: .bold))
-                                        Text("CONTROL")
-                                            .font(.system(size: 9.6, weight: .heavy, design: .monospaced))
-                                        Image(systemName: "chevron.right")
-                                            .font(.system(size: 8.5, weight: .heavy))
-                                    }
-                                    .foregroundColor(barAccent)
-                                    .padding(.horizontal, 8.5)
-                                    .padding(.vertical, 5.5)
-                                    .background(Color.black.opacity(0.52))
-                                    .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                            // Bottom tactical strip: [ LOCKDOWN PROTOCOL: ARMED ] + ⚡ CONTROL >
+                            HStack(spacing: 6) {
+                                Text(protocolTag)
+                                    .font(.system(size: 7.7, weight: .heavy, design: .monospaced))
+                                    .foregroundColor(phase == .online && theme == .classic ? ZeroTheme.green : (theme == .quantum && phase == .online ? ZeroTheme.quantumCyan : ZeroTheme.neonRed))
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.70)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2.5)
+                                    .background(bodyAccent.opacity(0.14))
                                     .overlay(
-                                        RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                            .strokeBorder(barAccent.opacity(0.85), lineWidth: 1.0)
+                                        ZeroChamferedShape(cut: 3)
+                                            .stroke(bodyAccent.opacity(0.78), lineWidth: 0.85)
                                     )
+
+                                Spacer(minLength: 2)
+
+                                HStack(spacing: 3) {
+                                    Image(systemName: "bolt.fill")
+                                        .font(.system(size: 8.8, weight: .black))
+                                    Text(theme == .quantum && phase == .online ? "ACTIVATE" : "CONTROL")
+                                        .font(.system(size: 8.8, weight: .heavy, design: .monospaced))
+                                    Image(systemName: "chevron.right")
+                                        .font(.system(size: 8.0, weight: .black))
                                 }
+                                .foregroundColor(headerAccent)
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 2.8)
+                                .background(Color.black.opacity(0.55))
+                                .overlay(
+                                    ZeroChamferedShape(cut: 3)
+                                        .stroke(headerAccent.opacity(0.9), lineWidth: 0.9)
+                                )
                             }
                         }
                     }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 11)
+                    .padding(.horizontal, 10)
+                    .padding(.top, 8)
+                    .padding(.bottom, 9)
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .overlay(
-                    ZeroDoubleNeonBezelOverlay(
-                        accent: accent,
-                        barAccent: barAccent,
-                        pulse: pulse,
-                        cornerRadius: 12,
-                        bracketWidth: theme.cornerBracketWidth,
-                        showPlasmaBars: true
-                    )
-                )
-                .shadow(color: accent.opacity(phase == .online ? 0.16 : (0.28 + 0.18 * pulse)), radius: 9)
             }
+            .clipShape(ZeroChamferedShape(cut: cut))
+            .overlay(
+                ZeroArmorRimOverlay(
+                    primary: headerAccent,
+                    secondary: bodyAccent,
+                    cut: cut,
+                    lineWidth: 1.55,
+                    showLeftPillar: true,
+                    pillarColor: bodyAccent,
+                    glowStrength: phase == .online ? 0.42 : 0.65,
+                    showCornerTicks: true
+                )
+            )
+            .shadow(color: bodyAccent.opacity(phase == .online ? 0.24 : 0.42), radius: 10)
         }
-        .buttonStyle(ZeroRowPressStyle())
+        .buttonStyle(ZeroArmorPressStyle())
     }
 
-    // MARK: - [02] GIÁM SÁT & TIẾN ĐỘ ĐƠN CHẠY
-    private func telemetryMonitorBlock(palette: ZeroHUDPalette, theme: ZeroHUDTheme) -> some View {
+    // MARK: - [02] GIÁM SÁT & TIẾN ĐỘ ĐƠN CHẠY (Full-Width Dual-Curve Chart)
+    private func telemetryMonitorArmorPlate(palette: ZeroHUDPalette, theme: ZeroHUDTheme) -> some View {
         let primary: Color = {
             if store.powerPhase.isHazardVisible { return palette.primaryAccent }
             switch theme {
@@ -394,10 +392,12 @@ struct ZeroServerMenuSectionView: View {
         }()
         let statusLine: String = {
             if let orders = store.activeOrdersCount, store.isConfigured {
-                return "\(orders) ĐƠN ĐANG CHẠY · PING \(store.pingMs.map { "\($0)ms" } ?? "—")"
+                return "\(orders) ACTIVE QUEUES · PING \(store.pingMs.map { "\($0)ms" } ?? "—")"
             }
             return "TELEMETRY VECTOR · CHỜ KẾT NỐI SERVER"
         }()
+        let badge = store.isConfigured ? "LIVE" : "STANDBY"
+        let cut = max(8, theme.chamferSize - 1)
 
         return Button {
             store.openModule(id: "monitor")
@@ -407,71 +407,80 @@ struct ZeroServerMenuSectionView: View {
                     accent: primary,
                     secondaryAccent: secondary,
                     showCircuit: theme == .quantum && !store.powerPhase.isHazardVisible,
-                    radialOrigin: UnitPoint(x: 0.8, y: 0.4)
+                    radialOrigin: UnitPoint(x: 0.72, y: 0.65)
                 )
 
-                VStack(alignment: .leading, spacing: 7) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "chart.xyaxis.line")
-                            .font(.system(size: 11, weight: .bold))
-                            .foregroundColor(primary)
-                        Text("[02] GIÁM SÁT & TIẾN ĐỘ ĐƠN CHẠY")
-                            .font(.system(size: 9.8, weight: .heavy, design: .monospaced))
-                            .foregroundColor(primary)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.75)
-                        Spacer()
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 10, weight: .bold))
-                            .foregroundColor(primary.opacity(0.8))
-                    }
+                VStack(spacing: 0) {
+                    ZeroArmorHeaderBar(
+                        icon: "chart.xyaxis.line",
+                        title: "[02] GIÁM SÁT & TIẾN ĐỘ ĐƠN CHẠY",
+                        accent: primary,
+                        rightBadge: store.isConfigured ? "ACTIVE" : "READY",
+                        showHazardTicks: true,
+                        tintOpacity: 0.18,
+                        barHeight: 22
+                    )
 
-                    HStack(spacing: 10) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("GIÁM SÁT REALTIME")
-                                .font(.system(size: 11.5, weight: .bold, design: .monospaced))
-                                .foregroundColor(ZeroTheme.textWhite)
-                                .lineLimit(1)
-                            Text(statusLine)
-                                .font(.system(size: 8.8, weight: .medium, design: .monospaced))
-                                .foregroundColor(ZeroTheme.textSecondary)
-                                .lineLimit(2)
-                                .minimumScaleFactor(0.8)
+                    VStack(alignment: .leading, spacing: 5) {
+                        HStack(spacing: 6) {
+                            VStack(alignment: .leading, spacing: 1.5) {
+                                Text("GIÁM SÁT REALTIME & TIẾN ĐỘ ĐƠN CHẠY")
+                                    .font(.system(size: 10.6, weight: .heavy, design: .monospaced))
+                                    .foregroundColor(ZeroTheme.textWhite)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.75)
+
+                                HStack(spacing: 4) {
+                                    Circle()
+                                        .fill(primary)
+                                        .frame(width: 4.5, height: 4.5)
+                                    Text(statusLine)
+                                        .font(.system(size: 8.0, weight: .semibold, design: .monospaced))
+                                        .foregroundColor(ZeroTheme.textSecondary)
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.72)
+                                }
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 10, weight: .heavy))
+                                .foregroundColor(primary)
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
 
-                        ZeroMiniTelemetryChartView(
+                        // Đồ thị kép phát sáng TRẢI HẾT CHIỀU NGANG!
+                        ZeroPanoramicTelemetryChartView(
                             theme: theme,
                             primaryColor: primary,
                             secondaryColor: secondary,
+                            readoutBadge: badge,
+                            height: 46,
                             isAlert: store.powerPhase.isHazardVisible
                         )
-                        .frame(width: 112, height: 40)
                     }
+                    .padding(.horizontal, 10)
+                    .padding(.top, 7)
+                    .padding(.bottom, 9)
                 }
-                .padding(.horizontal, 11)
-                .padding(.vertical, 10)
             }
-            .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+            .clipShape(ZeroChamferedShape(cut: cut))
             .overlay(
-                ZStack {
-                    RoundedRectangle(cornerRadius: 11, style: .continuous)
-                        .strokeBorder(primary.opacity(0.55), lineWidth: 1.05)
-                    ZeroHUDCornerBrackets(
-                        color: primary.opacity(0.85),
-                        secondaryColor: secondary.opacity(0.85),
-                        length: 7,
-                        lineWidth: theme == .tactical ? 1.8 : 1.2,
-                        inset: 4
-                    )
-                }
+                ZeroArmorRimOverlay(
+                    primary: primary,
+                    secondary: secondary,
+                    cut: cut,
+                    lineWidth: 1.35,
+                    showLeftPillar: false,
+                    glowStrength: 0.34,
+                    showCornerTicks: false
+                )
             )
+            .shadow(color: primary.opacity(0.16), radius: 7)
         }
-        .buttonStyle(ZeroRowPressStyle())
+        .buttonStyle(ZeroArmorPressStyle())
     }
 
-    // MARK: - [03] QUẢN LÝ TÀI KHOẢN (Ô trái)
-    private func accountsTile(palette: ZeroHUDPalette, theme: ZeroHUDTheme) -> some View {
+    // MARK: - [03] QUẢN LÝ TÀI KHOẢN (Side-by-Side Tile Left)
+    private func accountsArmorTile(palette: ZeroHUDPalette, theme: ZeroHUDTheme) -> some View {
         let accent: Color = {
             if store.powerPhase.isHazardVisible { return palette.primaryAccent }
             switch theme {
@@ -480,6 +489,7 @@ struct ZeroServerMenuSectionView: View {
             case .quantum:  return ZeroTheme.quantumPurple
             }
         }()
+        let cut = max(7, theme.chamferSize - 2)
 
         return Button {
             store.openModule(id: "accounts")
@@ -489,88 +499,81 @@ struct ZeroServerMenuSectionView: View {
                     accent: accent,
                     secondaryAccent: palette.primaryAccent,
                     showCircuit: false,
-                    radialOrigin: UnitPoint(x: 0.2, y: 0.25)
+                    radialOrigin: UnitPoint(x: 0.18, y: 0.55)
                 )
 
-                VStack(alignment: .leading, spacing: 7) {
-                    HStack(spacing: 4) {
-                        Text("[03]")
-                            .font(.system(size: 9.5, weight: .heavy, design: .monospaced))
-                            .foregroundColor(accent)
-                        Spacer()
-                        Text("\(store.totalAccountsCount) TK")
-                            .font(.system(size: 9.2, weight: .heavy, design: .monospaced))
-                            .foregroundColor(accent)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(Color.black.opacity(0.45))
-                            .clipShape(Capsule())
-                            .overlay(
-                                Capsule()
-                                    .strokeBorder(accent.opacity(0.7), lineWidth: 0.8)
-                            )
-                    }
+                VStack(spacing: 0) {
+                    ZeroArmorHeaderBar(
+                        icon: "person.2.fill",
+                        title: "[03] TÀI KHOẢN",
+                        accent: accent,
+                        rightBadge: "\(store.totalAccountsCount) TK",
+                        showHazardTicks: true,
+                        tintOpacity: 0.22,
+                        barHeight: 21
+                    )
 
-                    HStack(spacing: 7) {
-                        ZStack {
-                            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .fill(accent.opacity(0.14))
-                                .frame(width: 28, height: 28)
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                        .strokeBorder(accent.opacity(0.55), lineWidth: 0.9)
-                                )
-                            Image(systemName: "person.2.fill")
-                                .font(.system(size: 12.5, weight: .semibold))
-                                .foregroundColor(accent)
-                        }
+                    HStack(spacing: 8) {
+                        Image(systemName: "person.fill")
+                            .font(.system(size: 27, weight: .bold))
+                            .foregroundColor(accent)
+                            .shadow(color: accent.opacity(0.65), radius: 6)
+                            .frame(width: 32)
 
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("TÀI KHOẢN")
-                                .font(.system(size: 11.2, weight: .heavy, design: .monospaced))
+                        VStack(alignment: .leading, spacing: 3.5) {
+                            Text("QUẢN LÝ TK")
+                                .font(.system(size: 10.6, weight: .heavy, design: .monospaced))
                                 .foregroundColor(ZeroTheme.textWhite)
                                 .lineLimit(1)
+                                .minimumScaleFactor(0.76)
+
                             Text("\(store.onlineAccountsCount) ONL · \(store.lockedAccountsCount) LOCK")
-                                .font(.system(size: 8.6, weight: .semibold, design: .monospaced))
+                                .font(.system(size: 8.2, weight: .bold, design: .monospaced))
                                 .foregroundColor(ZeroTheme.textSecondary)
                                 .lineLimit(1)
-                                .minimumScaleFactor(0.75)
+                                .minimumScaleFactor(0.72)
+
+                            HStack(spacing: 2) {
+                                Text("[ VAULT ]")
+                                    .font(.system(size: 7.4, weight: .heavy, design: .monospaced))
+                                    .foregroundColor(accent)
+                                    .padding(.horizontal, 4.5)
+                                    .padding(.vertical, 1.5)
+                                    .background(accent.opacity(0.14))
+                                    .overlay(
+                                        ZeroChamferedShape(cut: 2.5)
+                                            .stroke(accent.opacity(0.68), lineWidth: 0.7)
+                                    )
+                                Spacer(minLength: 2)
+                                Image(systemName: "chevron.right")
+                                    .font(.system(size: 8.5, weight: .black))
+                                    .foregroundColor(accent)
+                            }
                         }
                     }
-
-                    HStack {
-                        Text("[ IDENTITY VAULT ]")
-                            .font(.system(size: 8.2, weight: .bold, design: .monospaced))
-                            .foregroundColor(accent.opacity(0.9))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.72)
-                        Spacer()
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 9.5, weight: .bold))
-                            .foregroundColor(accent)
-                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 9)
                 }
-                .padding(10)
             }
-            .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+            .clipShape(ZeroChamferedShape(cut: cut))
             .overlay(
-                ZStack {
-                    RoundedRectangle(cornerRadius: 11, style: .continuous)
-                        .strokeBorder(accent.opacity(0.62), lineWidth: 1.05)
-                    ZeroHUDCornerBrackets(
-                        color: accent.opacity(0.88),
-                        length: 7,
-                        lineWidth: theme == .tactical ? 1.8 : 1.2,
-                        inset: 4
-                    )
-                }
+                ZeroArmorRimOverlay(
+                    primary: accent,
+                    secondary: palette.primaryAccent,
+                    cut: cut,
+                    lineWidth: 1.3,
+                    showLeftPillar: false,
+                    glowStrength: 0.34,
+                    showCornerTicks: false
+                )
             )
+            .shadow(color: accent.opacity(0.18), radius: 6)
         }
-        .buttonStyle(ZeroRowPressStyle())
+        .buttonStyle(ZeroArmorPressStyle())
     }
 
-    // MARK: - [04] QUẢN LÝ DỊCH VỤ (Ô phải)
-    private func servicesTile(palette: ZeroHUDPalette, theme: ZeroHUDTheme) -> some View {
+    // MARK: - [04] QUẢN LÝ DỊCH VỤ (Side-by-Side Tile Right — Isometric 3D Cubes!)
+    private func servicesArmorTile(palette: ZeroHUDPalette, theme: ZeroHUDTheme) -> some View {
         let accent: Color = {
             if store.powerPhase.isHazardVisible { return palette.secondaryAccent }
             switch theme {
@@ -585,6 +588,7 @@ struct ZeroServerMenuSectionView: View {
             }
             return "STANDBY"
         }()
+        let cut = max(7, theme.chamferSize - 2)
 
         return Button {
             store.openModule(id: "services")
@@ -594,186 +598,186 @@ struct ZeroServerMenuSectionView: View {
                     accent: accent,
                     secondaryAccent: palette.secondaryAccent,
                     showCircuit: false,
-                    radialOrigin: UnitPoint(x: 0.8, y: 0.25)
+                    radialOrigin: UnitPoint(x: 0.22, y: 0.55)
                 )
 
-                VStack(alignment: .leading, spacing: 7) {
-                    HStack(spacing: 4) {
-                        Text("[04]")
-                            .font(.system(size: 9.5, weight: .heavy, design: .monospaced))
-                            .foregroundColor(accent)
-                        Spacer()
-                        Text("SLA")
-                            .font(.system(size: 8.8, weight: .heavy, design: .monospaced))
-                            .foregroundColor(accent)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(Color.black.opacity(0.45))
-                            .clipShape(Capsule())
-                            .overlay(
-                                Capsule()
-                                    .strokeBorder(accent.opacity(0.65), lineWidth: 0.8)
-                            )
-                    }
-
-                    HStack(spacing: 7) {
-                        ZStack {
-                            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .fill(accent.opacity(0.14))
-                                .frame(width: 28, height: 28)
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                        .strokeBorder(accent.opacity(0.55), lineWidth: 0.9)
-                                )
-                            Image(systemName: "square.grid.2x2.fill")
-                                .font(.system(size: 12.5, weight: .semibold))
-                                .foregroundColor(accent)
-                        }
-
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("DỊCH VỤ")
-                                .font(.system(size: 11.2, weight: .heavy, design: .monospaced))
-                                .foregroundColor(ZeroTheme.textWhite)
-                                .lineLimit(1)
-                            Text(ratioText)
-                                .font(.system(size: 8.6, weight: .semibold, design: .monospaced))
-                                .foregroundColor(ZeroTheme.textSecondary)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.75)
-                        }
-                    }
-
-                    HStack {
-                        Text("[ GATEWAY ]")
-                            .font(.system(size: 8.2, weight: .bold, design: .monospaced))
-                            .foregroundColor(accent.opacity(0.9))
-                            .lineLimit(1)
-                        Spacer()
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 9.5, weight: .bold))
-                            .foregroundColor(accent)
-                    }
-                }
-                .padding(10)
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
-            .overlay(
-                ZStack {
-                    RoundedRectangle(cornerRadius: 11, style: .continuous)
-                        .strokeBorder(accent.opacity(0.62), lineWidth: 1.05)
-                    ZeroHUDCornerBrackets(
-                        color: accent.opacity(0.88),
-                        length: 7,
-                        lineWidth: theme == .tactical ? 1.8 : 1.2,
-                        inset: 4
+                VStack(spacing: 0) {
+                    ZeroArmorHeaderBar(
+                        icon: "shippingbox.fill",
+                        title: "[04] DỊCH VỤ",
+                        accent: accent,
+                        rightBadge: "SLA",
+                        showHazardTicks: false,
+                        tintOpacity: 0.22,
+                        barHeight: 21
                     )
-                }
-            )
-        }
-        .buttonStyle(ZeroRowPressStyle())
-    }
 
-    // MARK: - [05], [06], [07] Compact Tactical Cards
-    private func compactModuleCard(
-        code: String,
-        title: String,
-        subtitle: String,
-        icon: String,
-        accent: Color,
-        badge: String,
-        showHazardHeader: Bool,
-        palette: ZeroHUDPalette,
-        theme: ZeroHUDTheme,
-        action: @escaping () -> Void
-    ) -> some View {
-        let effectiveAccent = store.powerPhase.isHazardVisible ? palette.primaryAccent : accent
+                    HStack(spacing: 8) {
+                        ZeroIsometricCubesIcon(color: accent, size: 32)
 
-        return Button(action: action) {
-            VStack(spacing: 0) {
-                if showHazardHeader {
-                    ZeroHazardStripeBar(
-                        height: 3.5,
-                        speed: 0,
-                        stripeColor: effectiveAccent.opacity(0.68),
-                        trackColor: ZeroTheme.bgInner,
-                        isAnimated: false
-                    )
-                }
-
-                HStack(spacing: 10) {
-                    RoundedRectangle(cornerRadius: 1.5, style: .continuous)
-                        .fill(effectiveAccent)
-                        .frame(width: 2.8, height: 28)
-
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 7, style: .continuous)
-                            .fill(effectiveAccent.opacity(0.14))
-                            .frame(width: 30, height: 30)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                    .strokeBorder(effectiveAccent.opacity(0.5), lineWidth: 0.9)
-                            )
-                        Image(systemName: icon)
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundColor(effectiveAccent)
-                    }
-
-                    VStack(alignment: .leading, spacing: 2.5) {
-                        HStack(spacing: 5) {
-                            Text("[\(code)]")
-                                .font(.system(size: 9.5, weight: .heavy, design: .monospaced))
-                                .foregroundColor(effectiveAccent)
-                            Text(title)
-                                .font(.system(size: 10.8, weight: .bold, design: .monospaced))
+                        VStack(alignment: .leading, spacing: 3.5) {
+                            Text("QUẢN LÝ DV")
+                                .font(.system(size: 10.6, weight: .heavy, design: .monospaced))
                                 .foregroundColor(ZeroTheme.textWhite)
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.76)
+
+                            Text(ratioText)
+                                .font(.system(size: 8.2, weight: .bold, design: .monospaced))
+                                .foregroundColor(ZeroTheme.textSecondary)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.72)
+
+                            HStack(spacing: 2) {
+                                Text("[ GATEWAY ]")
+                                    .font(.system(size: 7.4, weight: .heavy, design: .monospaced))
+                                    .foregroundColor(accent)
+                                    .padding(.horizontal, 4.5)
+                                    .padding(.vertical, 1.5)
+                                    .background(accent.opacity(0.14))
+                                    .overlay(
+                                        ZeroChamferedShape(cut: 2.5)
+                                            .stroke(accent.opacity(0.68), lineWidth: 0.7)
+                                    )
+                                Spacer(minLength: 2)
+                                Image(systemName: "chevron.right")
+                                    .font(.system(size: 8.5, weight: .black))
+                                    .foregroundColor(accent)
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 9)
+                }
+            }
+            .clipShape(ZeroChamferedShape(cut: cut))
+            .overlay(
+                ZeroArmorRimOverlay(
+                    primary: accent,
+                    secondary: palette.secondaryAccent,
+                    cut: cut,
+                    lineWidth: 1.3,
+                    showLeftPillar: false,
+                    glowStrength: 0.34,
+                    showCornerTicks: false
+                )
+            )
+            .shadow(color: accent.opacity(0.18), radius: 6)
+        }
+        .buttonStyle(ZeroArmorPressStyle())
+    }
+
+    // MARK: - [05], [06], [07] Wide Machined Armor Modules
+    private func wideModuleArmorPlate(
+        iconHeader: String,
+        headerTitle: String,
+        mainTitle: String,
+        subtitle: String,
+        bracketTag: String,
+        accent: Color,
+        secondary: Color,
+        hazardFullHeader: Bool,
+        showHazardTicks: Bool,
+        iconKind: WideIconKind,
+        cut: CGFloat,
+        leftPillar: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            ZStack {
+                ZeroTacticalGlassBackdrop(
+                    accent: accent,
+                    secondaryAccent: secondary,
+                    showCircuit: store.currentTheme == .quantum && !store.powerPhase.isHazardVisible,
+                    radialOrigin: UnitPoint(x: 0.14, y: 0.55)
+                )
+
+                VStack(spacing: 0) {
+                    ZeroArmorHeaderBar(
+                        icon: iconHeader,
+                        title: headerTitle,
+                        accent: accent,
+                        rightBadge: nil,
+                        showHazardTicks: showHazardTicks,
+                        hazardFullWidth: hazardFullHeader,
+                        tintOpacity: 0.20,
+                        barHeight: 21
+                    )
+
+                    HStack(spacing: 11) {
+                        Group {
+                            switch iconKind {
+                            case .gearLock: ZeroGearLockIcon(color: accent, size: 32)
+                            case .speaker:  ZeroBroadcastSpeakerIcon(color: accent, size: 32)
+                            case .shield:   ZeroShieldCoreIcon(color: accent, size: 32)
+                            }
+                        }
+                        .padding(.leading, 3)
+
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(mainTitle)
+                                .font(.system(size: 10.6, weight: .heavy, design: .monospaced))
+                                .foregroundColor(ZeroTheme.textWhite)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.75)
+
+                            HStack(spacing: 4) {
+                                Circle()
+                                    .fill(accent)
+                                    .frame(width: 4.5, height: 4.5)
+                                Text(subtitle)
+                                    .font(.system(size: 8.0, weight: .semibold, design: .monospaced))
+                                    .foregroundColor(ZeroTheme.textSecondary)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.72)
+                            }
+
+                            Text(bracketTag)
+                                .font(.system(size: 7.4, weight: .heavy, design: .monospaced))
+                                .foregroundColor(accent)
+                                .padding(.horizontal, 5.5)
+                                .padding(.vertical, 1.8)
+                                .background(accent.opacity(0.14))
+                                .overlay(
+                                    ZeroChamferedShape(cut: 2.5)
+                                        .stroke(accent.opacity(0.65), lineWidth: 0.7)
+                                )
                         }
 
-                        Text(subtitle)
-                            .font(.system(size: 8.6, weight: .medium, design: .monospaced))
-                            .foregroundColor(ZeroTheme.textMuted)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.74)
+                        Spacer(minLength: 4)
+
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 10.5, weight: .black))
+                            .foregroundColor(accent)
                     }
-
-                    Spacer(minLength: 4)
-
-                    Text(badge)
-                        .font(.system(size: 8.6, weight: .bold, design: .monospaced))
-                        .foregroundColor(effectiveAccent)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2.5)
-                        .background(ZeroTheme.bgInner)
-                        .clipShape(Capsule())
-                        .overlay(
-                            Capsule()
-                                .strokeBorder(effectiveAccent.opacity(0.55), lineWidth: 0.8)
-                        )
-
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundColor(effectiveAccent.opacity(0.8))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 8.5)
                 }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 9.5)
             }
-            .background(ZeroTheme.bgRow)
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .clipShape(ZeroChamferedShape(cut: cut))
             .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(effectiveAccent.opacity(0.38), lineWidth: 1.0)
+                ZeroArmorRimOverlay(
+                    primary: accent,
+                    secondary: secondary,
+                    cut: cut,
+                    lineWidth: 1.25,
+                    showLeftPillar: leftPillar,
+                    pillarColor: accent,
+                    glowStrength: 0.30,
+                    showCornerTicks: false
+                )
             )
+            .shadow(color: accent.opacity(0.14), radius: 6)
         }
-        .buttonStyle(ZeroRowPressStyle())
+        .buttonStyle(ZeroArmorPressStyle())
     }
 }
 
-private struct ZeroRowPressStyle: ButtonStyle {
+private struct ZeroArmorPressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.985 : 1.0)
-            .opacity(configuration.isPressed ? 0.88 : 1.0)
+            .scaleEffect(configuration.isPressed ? 0.982 : 1.0)
+            .brightness(configuration.isPressed ? 0.06 : 0.0)
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }

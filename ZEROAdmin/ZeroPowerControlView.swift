@@ -98,19 +98,17 @@ struct ZeroPowerControlView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(palette.cardTintBackground)
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .clipShape(ZeroChamferedShape(cut: theme.chamferSize))
         .overlay(
-            ZStack {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(palette.cardBorder, lineWidth: 1.15)
-                ZeroHUDCornerBrackets(
-                    color: palette.bracketColor.opacity(0.85),
-                    secondaryColor: palette.secondaryBracketColor.opacity(0.85),
-                    length: 8,
-                    lineWidth: theme == .tactical ? 1.8 : 1.25,
-                    inset: 4
-                )
-            }
+            ZeroArmorRimOverlay(
+                primary: palette.cardBorder,
+                secondary: palette.secondaryBracketColor,
+                cut: theme.chamferSize,
+                lineWidth: 1.4,
+                showLeftPillar: false,
+                glowStrength: 0.36,
+                showCornerTicks: true
+            )
         )
         .sheet(isPresented: $showEditNoticeSheet) {
             ZeroEditNoticeSheet(store: store, template: store.selectedNoticeTemplate)
@@ -269,7 +267,7 @@ struct ZeroPowerControlView: View {
                 }
                 .padding(.vertical, 10)
             }
-            .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+            .clipShape(ZeroChamferedShape(cut: 11))
             .overlay(
                 ZeroDoubleNeonBezelOverlay(
                     accent: accent,
@@ -397,7 +395,7 @@ struct ZeroPowerControlView: View {
                     }
                     .padding(.vertical, 14)
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                .clipShape(ZeroChamferedShape(cut: 11))
                 .overlay(
                     ZeroDoubleNeonBezelOverlay(
                         accent: accent,
@@ -1139,7 +1137,7 @@ private struct ZeroClientMaintenancePreviewSheet: View {
                         }
                         .padding(20)
                     }
-                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .clipShape(ZeroChamferedShape(cut: 14))
                     .overlay(
                         ZeroDoubleNeonBezelOverlay(
                             accent: accent,

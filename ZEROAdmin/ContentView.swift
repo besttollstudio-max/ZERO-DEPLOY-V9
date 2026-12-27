@@ -8,8 +8,29 @@ struct ContentView: View {
         let isHazard = store.powerPhase.isHazardVisible
 
         ZStack {
+            // Nền thép tối sâu màn ảnh rạp kèm lưới vi mô tinh tế
             ZeroTheme.bgOuter
                 .ignoresSafeArea()
+
+            Canvas(opaque: false, rendersAsynchronously: true) { context, size in
+                var grid = Path()
+                let step: CGFloat = 28
+                var x: CGFloat = 0
+                while x < size.width {
+                    grid.move(to: CGPoint(x: x, y: 0))
+                    grid.addLine(to: CGPoint(x: x, y: size.height))
+                    x += step
+                }
+                var y: CGFloat = 0
+                while y < size.height {
+                    grid.move(to: CGPoint(x: 0, y: y))
+                    grid.addLine(to: CGPoint(x: size.width, y: y))
+                    y += step
+                }
+                context.stroke(grid, with: .color(palette.primaryAccent.opacity(0.032)), lineWidth: 0.5)
+            }
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
 
             VStack(spacing: 0) {
                 if isHazard {
@@ -20,7 +41,7 @@ struct ContentView: View {
                     .transition(.opacity)
                 }
 
-                VStack(spacing: 9) {
+                VStack(spacing: 7) {
                     ZeroLogoCardView(store: store)
 
                     ZeroStatusCardView(store: store)
@@ -66,12 +87,12 @@ struct ContentView: View {
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .clipped()
-                    .animation(.spring(response: 0.36, dampingFraction: 0.85), value: store.isDetailExpanded)
-                    .animation(.spring(response: 0.34, dampingFraction: 0.86), value: store.activeSection)
+                    .animation(.spring(response: 0.34, dampingFraction: 0.85), value: store.isDetailExpanded)
+                    .animation(.spring(response: 0.32, dampingFraction: 0.86), value: store.activeSection)
                 }
-                .padding(.horizontal, 12)
-                .padding(.top, isHazard ? 6 : 6)
-                .padding(.bottom, isHazard ? 6 : 8)
+                .padding(.horizontal, 9)
+                .padding(.top, isHazard ? 5 : 4)
+                .padding(.bottom, isHazard ? 5 : 4)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
 
                 if isHazard {
@@ -88,18 +109,18 @@ struct ContentView: View {
                 VStack {
                     Spacer()
                     Text(message)
-                        .font(.system(size: 11, weight: .bold, design: .monospaced))
+                        .font(.system(size: 10.5, weight: .heavy, design: .monospaced))
                         .foregroundColor(ZeroTheme.textWhite)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 14)
-                        .padding(.vertical, 9)
-                        .background(ZeroTheme.bgInput)
-                        .clipShape(Capsule())
+                        .padding(.vertical, 8.5)
+                        .background(ZeroTheme.bgArmorDeep.opacity(0.96))
+                        .clipShape(ZeroChamferedShape(cut: 6))
                         .overlay(
-                            Capsule()
-                                .strokeBorder(palette.primaryAccent.opacity(0.75), lineWidth: 1.05)
+                            ZeroChamferedShape(cut: 6)
+                                .stroke(palette.primaryAccent.opacity(0.9), lineWidth: 1.1)
                         )
-                        .shadow(color: Color.black.opacity(0.6), radius: 10, y: 4)
+                        .shadow(color: palette.primaryAccent.opacity(0.32), radius: 10, y: 3)
                         .padding(.horizontal, 20)
                         .padding(.bottom, 22)
                 }
