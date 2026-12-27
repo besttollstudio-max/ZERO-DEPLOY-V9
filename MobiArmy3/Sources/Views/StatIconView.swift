@@ -21,12 +21,12 @@ enum ArmyStatKind {
 
     var label: String {
         switch self {
-        case .hp:     return "Sinh lực"
-        case .armor:  return "Phòng thủ"
-        case .attack: return "Sát thương"
+        case .hp:     return "Máu"
+        case .armor:  return "Chống đỡ"
+        case .attack: return "Sức mạnh"
         case .luck:   return "May mắn"
         case .team:   return "Đồng đội"
-        case .speed:  return "Thể lực"
+        case .speed:  return "Tốc độ nạp đạn"
         }
     }
 }

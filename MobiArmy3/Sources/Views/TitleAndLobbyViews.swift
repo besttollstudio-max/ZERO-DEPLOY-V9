@@ -15,7 +15,7 @@ struct TitleSplashView: View {
                         .shadow(color: Color(hex: 0x4A1F05), radius: 0, x: 0, y: 3)
                         .shadow(color: Color.black.opacity(0.45), radius: 6, x: 0, y: 4)
 
-                    Text("PHÁO BINH BẮN TỌA ĐỘ • BẢN HD iOS")
+                    Text("PHÁO BINH BẮN TỌA ĐỘ • BẢN DỰNG iOS v3")
                         .font(.system(size: 12, weight: .heavy, design: .rounded))
                         .foregroundColor(.white)
                         .padding(.horizontal, 14)
@@ -59,7 +59,7 @@ struct LobbyReadyView: View {
                     RoundedRectangle(cornerRadius: 15, style: .continuous)
                         .fill(
                             LinearGradient(
-                                colors: [Color(hex: 0x05A6FA), Color(hex: 0x03A1F8), Color(hex: 0x0398EB)],
+                                colors: [Color(hex: 0x06A8FF), Color(hex: 0x04A2FB), Color(hex: 0x0397EB)],
                                 startPoint: .top,
                                 endPoint: .bottom
                             )
@@ -79,7 +79,7 @@ struct LobbyReadyView: View {
                                 bounceTrigger: viewModel.bounceTrigger,
                                 isFiringPreview: viewModel.isFiringPreview
                             )
-                            .frame(width: 108, height: 94)
+                            .frame(width: 92, height: 95)
                             .onTapGesture {
                                 viewModel.triggerCharacterPop()
                                 viewModel.triggerFirePreview()
@@ -94,23 +94,27 @@ struct LobbyReadyView: View {
                                 .background(Capsule().fill(Color(hex: 0x00335B)))
                         }
 
-                        VStack(alignment: .leading, spacing: 6) {
+                        VStack(alignment: .leading, spacing: 5) {
                             Text("ĐÃ SẴN SÀNG RA TRẬN")
                                 .font(.system(size: 13.5, weight: .black, design: .rounded))
                                 .foregroundColor(Color(hex: 0xFFF2A6))
                                 .shadow(color: Color(hex: 0x00335B), radius: 0, x: 0, y: 1)
 
-                            Text("Bộ đồ: \(viewModel.outfit.rawValue) • Vũ khí: \(viewModel.weapon.rawValue)")
+                            Text("Bộ đồ: \(viewModel.outfit.rawValue) • Súng: \(viewModel.weapon.rawValue)")
                                 .font(.system(size: 12.5, weight: .heavy, design: .rounded))
                                 .foregroundColor(Color(hex: 0x042645))
 
-                            Text(viewModel.outfit.descriptionText)
+                            Text(viewModel.outfit.specialtyBadge)
+                                .font(.system(size: 11, weight: .bold, design: .rounded))
+                                .foregroundColor(Color(hex: 0xFFF3B0))
+
+                            Text(viewModel.weapon.roleSummary)
                                 .font(.system(size: 11.5, weight: .semibold, design: .rounded))
                                 .foregroundColor(Color.white.opacity(0.95))
                                 .fixedSize(horizontal: false, vertical: true)
 
                             let s = viewModel.totalStats
-                            Text("HP: \(s.hp)  |  Giáp: \(s.armor)  |  Công: \(s.attack)")
+                            Text("Sức mạnh: \(s.attack)  |  Nạp đạn: \(s.speed)")
                                 .font(.system(size: 12.5, weight: .heavy, design: .rounded))
                                 .foregroundColor(Color(hex: 0x062038))
                                 .padding(.top, 2)
@@ -119,7 +123,7 @@ struct LobbyReadyView: View {
                     }
                     .padding(16)
                 }
-                .frame(width: 405, height: 188)
+                .frame(width: 420, height: 196)
 
                 HStack(spacing: 12) {
                     Button {

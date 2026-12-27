@@ -12,40 +12,38 @@ struct PixelCharacterView: View {
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 24.0)) { timeline in
             let t = timeline.date.timeIntervalSinceReferenceDate
-            let breathY = CGFloat(sin(t * 4.0) * 1.4)
+            let breathY = CGFloat(sin(t * 3.8) * 1.1)
 
             ZStack {
-                // Crisp HD layered chibi soldier (interpolation .none keeps pixel outlines razor sharp)
+                // Smooth high-definition TeaMobi layered soldier (Base + Outfit + Hair + Distinct Weapon)
                 ZStack {
                     Image("soldier_base")
-                        .interpolation(.none)
+                        .interpolation(.high)
                         .resizable()
                         .scaledToFit()
 
                     if outfit != .seal {
                         Image(outfit.assetName)
-                            .interpolation(.none)
+                            .interpolation(.high)
                             .resizable()
                             .scaledToFit()
                     }
 
                     if hairColor != .green {
                         Image(hairColor.assetName)
-                            .interpolation(.none)
+                            .interpolation(.high)
                             .resizable()
                             .scaledToFit()
                     }
 
-                    if weapon != .lazer {
-                        Image(weapon.assetName)
-                            .interpolation(.none)
-                            .resizable()
-                            .scaledToFit()
-                    }
+                    Image(weapon.assetName)
+                        .interpolation(.high)
+                        .resizable()
+                        .scaledToFit()
                 }
                 .offset(y: breathY)
 
-                // Muzzle energy flash when cycling weapon or tapping soldier
+                // Crisp weapon muzzle flash aligned to the gun barrel tip
                 if isFiringPreview {
                     HStack(spacing: 0) {
                         Spacer()
@@ -57,10 +55,10 @@ struct PixelCharacterView: View {
                                     endPoint: .trailing
                                 )
                             )
-                            .frame(width: 34, height: 6)
+                            .frame(width: 28, height: 5.5)
                             .shadow(color: weapon.beamColor, radius: 5, x: 0, y: 0)
-                            .rotationEffect(.degrees(22))
-                            .offset(x: 16, y: 18 + breathY)
+                            .rotationEffect(.degrees(26))
+                            .offset(x: 14, y: 20 + breathY)
                     }
                     .transition(.opacity)
                 }
@@ -68,11 +66,11 @@ struct PixelCharacterView: View {
         }
         .scaleEffect(popScale)
         .onChange(of: bounceTrigger) { _ in
-            withAnimation(.spring(response: 0.22, dampingFraction: 0.48)) {
-                popScale = 1.12
+            withAnimation(.spring(response: 0.22, dampingFraction: 0.50)) {
+                popScale = 1.10
             }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.13) {
-                withAnimation(.spring(response: 0.24, dampingFraction: 0.58)) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
+                withAnimation(.spring(response: 0.24, dampingFraction: 0.60)) {
                     popScale = 1.0
                 }
             }

@@ -23,6 +23,7 @@ struct ArmyStats: Equatable, Codable {
 enum HairColorOption: String, CaseIterable, Identifiable, Codable {
     case green = "Tóc lá cây"
     case gold = "Tóc vàng"
+    case brown = "Tóc nâu đỏ"
     case red = "Tóc đỏ"
     case blue = "Tóc xanh"
     case purple = "Tóc tím"
@@ -35,6 +36,7 @@ enum HairColorOption: String, CaseIterable, Identifiable, Codable {
         switch self {
         case .green:  return "hair_green"
         case .gold:   return "hair_gold"
+        case .brown:  return "hair_brown"
         case .red:    return "hair_red"
         case .blue:   return "hair_blue"
         case .purple: return "hair_purple"
@@ -44,86 +46,93 @@ enum HairColorOption: String, CaseIterable, Identifiable, Codable {
     }
 }
 
-/// Bộ đồ / Trang phục nhân vật chuẩn Mobi Army 3 (SEAL, SWAT, Đặc nhiệm, Cảnh sát, Phi công, Ninja)
+/// 5 bộ trang bị đặc nhiệm chuẩn gốc Mobi Army 3 (cấp khởi đầu cộng 0, thiên hướng +5% khi nâng cấp)
 enum OutfitOption: String, CaseIterable, Identifiable, Codable {
     case seal = "SEAL"
     case swat = "SWAT"
-    case dacNhiem = "Đặc nhiệm"
-    case canhSat = "Cảnh sát"
-    case phiCong = "Phi công"
-    case ninja = "Ninja"
+    case sas = "SAS"
+    case delta = "DELTA"
+    case cyber = "CYBER"
 
     var id: String { rawValue }
 
     var assetName: String {
         switch self {
-        case .seal:     return "outfit_seal"
-        case .swat:     return "outfit_swat"
-        case .dacNhiem: return "outfit_dacnhiem"
-        case .canhSat:  return "outfit_canhsat"
-        case .phiCong:  return "outfit_phicong"
-        case .ninja:    return "outfit_ninja"
+        case .seal:  return "outfit_seal"
+        case .swat:  return "outfit_swat"
+        case .sas:   return "outfit_sas"
+        case .delta: return "outfit_delta"
+        case .cyber: return "outfit_cyber"
+        }
+    }
+
+    var specialtyBadge: String {
+        switch self {
+        case .seal:  return "Hệ Giáp (+5% Chống đỡ khi nâng cấp)"
+        case .swat:  return "Hệ Máu (+5% Sinh lực khi nâng cấp)"
+        case .sas:   return "Hệ Công (+5% Sát thương khi nâng cấp)"
+        case .delta: return "Hệ Chí mạng (+5% May mắn khi nâng cấp)"
+        case .cyber: return "Hệ Hỗ trợ (+5% Đồng đội khi nâng cấp)"
         }
     }
 
     var descriptionText: String {
         switch self {
-        case .seal:     return "Bộ đồ đặc nhiệm Hải quân chuẩn khởi đầu Army 3"
-        case .swat:     return "Giáp chống đạn SWAT - Tăng sinh lực và phòng thủ"
-        case .dacNhiem: return "Trang phục rằn ri Đặc nhiệm - Cân bằng công thủ"
-        case .canhSat:  return "Đồng phục Cảnh sát cơ động - Hỗ trợ đồng đội tốt"
-        case .phiCong:  return "Đồ bay Phi công - Nhẹ nhàng, tăng tốc độ di chuyển"
-        case .ninja:    return "Giáp đỏ Ninja - Tăng may mắn và né tránh linh hoạt"
+        case .seal:  return "Đặc nhiệm Hải quân khởi đầu chuẩn Mobi Army 3"
+        case .swat:  return "Đội phản ứng nhanh giáp xanh đen chuyên chống chịu"
+        case .sas:   return "Đặc nhiệm rừng rậm rằn ri thiên về hỏa lực"
+        case .delta: return "Lực lượng sa mạc cơ động, chuẩn xác và may mắn"
+        case .cyber: return "Trang bị công nghệ cao hỗ trợ tác chiến đồng đội"
         }
     }
 
+    /// Ở màn tạo nhân vật cấp 1 gốc của Mobi Army 3, cả 5 bộ khởi đầu cộng 0 chỉ số
     var bonusStats: ArmyStats {
-        switch self {
-        case .seal:
-            return ArmyStats(hp: 0, armor: 0, attack: 0, luck: 0, team: 0, speed: 0)
-        case .swat:
-            return ArmyStats(hp: 60, armor: 30, attack: 0, luck: 0, team: 10, speed: 0)
-        case .dacNhiem:
-            return ArmyStats(hp: 30, armor: 15, attack: 20, luck: 10, team: 0, speed: 10)
-        case .canhSat:
-            return ArmyStats(hp: 40, armor: 20, attack: 0, luck: 15, team: 30, speed: 5)
-        case .phiCong:
-            return ArmyStats(hp: 10, armor: 5, attack: 10, luck: 15, team: 5, speed: 35)
-        case .ninja:
-            return ArmyStats(hp: 0, armor: 0, attack: 30, luck: 35, team: 0, speed: 30)
-        }
+        ArmyStats(hp: 0, armor: 0, attack: 0, luck: 0, team: 0, speed: 0)
     }
 }
 
+/// 6 khẩu súng quân sự khởi đầu chuẩn Mobi Army 3 (mặc định Lazer 620)
 enum WeaponOption: String, CaseIterable, Identifiable, Codable {
     case lazer = "Lazer"
-    case daiLien = "Đại liên"
-    case bazooka = "Bazooka"
-    case tenLua = "Tên lửa"
-    case sungDien = "Súng điện"
-    case sungLua = "Súng lửa"
+    case vulcan = "M61 Vulcan"
+    case gp30 = "GP-30 40 mm"
+    case dragunov = "Dragunov SVU"
+    case javelin = "Javelin"
+    case mortar = "Súng cối 90mm"
 
     var id: String { rawValue }
 
     var assetName: String {
         switch self {
         case .lazer:    return "weapon_lazer"
-        case .daiLien:  return "weapon_dailien"
-        case .bazooka:  return "weapon_bazooka"
-        case .tenLua:   return "weapon_tenlua"
-        case .sungDien: return "weapon_sungdien"
-        case .sungLua:  return "weapon_sunglua"
+        case .vulcan:   return "weapon_vulcan"
+        case .gp30:     return "weapon_gp30"
+        case .dragunov: return "weapon_dragunov"
+        case .javelin:  return "weapon_javelin"
+        case .mortar:   return "weapon_mortar"
+        }
+    }
+
+    var roleSummary: String {
+        switch self {
+        case .lazer:    return "Súng năng lượng cân bằng chuẩn tân thủ"
+        case .vulcan:   return "Súng máy 6 nòng liên thanh, nạp đạn nhanh"
+        case .gp30:     return "Phóng lựu 40mm phá đất gọn, cơ động tốt"
+        case .dragunov: return "Súng bắn tỉa tầm xa chính xác, xuyên tốt"
+        case .javelin:  return "Ống phóng tên lửa hạng nặng, sát thương cao"
+        case .mortar:   return "Pháo cối 90mm đào hố cực sâu, hỏa lực mạnh"
         }
     }
 
     var beamColor: Color {
         switch self {
-        case .lazer:    return Color(hex: 0xB8FF3B)
-        case .daiLien:  return Color(hex: 0xFFE066)
-        case .bazooka:  return Color(hex: 0xFF6B35)
-        case .tenLua:   return Color(hex: 0xFF4757)
-        case .sungDien: return Color(hex: 0x5CEEFF)
-        case .sungLua:  return Color(hex: 0xFF9F1C)
+        case .lazer:    return Color(hex: 0x42F2FF)
+        case .vulcan:   return Color(hex: 0xFFE066)
+        case .gp30:     return Color(hex: 0xFF9F1C)
+        case .dragunov: return Color(hex: 0xA8F0FF)
+        case .javelin:  return Color(hex: 0xFF5252)
+        case .mortar:   return Color(hex: 0xFF7B29)
         }
     }
 
@@ -131,16 +140,16 @@ enum WeaponOption: String, CaseIterable, Identifiable, Codable {
         switch self {
         case .lazer:
             return ArmyStats(hp: 0, armor: 0, attack: 620, luck: 0, team: 0, speed: 0)
-        case .daiLien:
-            return ArmyStats(hp: 0, armor: 0, attack: 580, luck: 15, team: 0, speed: 10)
-        case .bazooka:
-            return ArmyStats(hp: 40, armor: 10, attack: 680, luck: 0, team: 0, speed: 0)
-        case .tenLua:
-            return ArmyStats(hp: 0, armor: 10, attack: 650, luck: 10, team: 10, speed: 0)
-        case .sungDien:
-            return ArmyStats(hp: 0, armor: 0, attack: 610, luck: 20, team: 20, speed: 5)
-        case .sungLua:
-            return ArmyStats(hp: 30, armor: 5, attack: 640, luck: 5, team: 0, speed: 0)
+        case .vulcan:
+            return ArmyStats(hp: 0, armor: 0, attack: 580, luck: 0, team: 0, speed: 25)
+        case .gp30:
+            return ArmyStats(hp: 0, armor: 0, attack: 600, luck: 0, team: 0, speed: 15)
+        case .dragunov:
+            return ArmyStats(hp: 0, armor: 0, attack: 640, luck: 0, team: 0, speed: 10)
+        case .javelin:
+            return ArmyStats(hp: 0, armor: 0, attack: 660, luck: 0, team: 0, speed: 0)
+        case .mortar:
+            return ArmyStats(hp: 0, armor: 0, attack: 680, luck: 0, team: 0, speed: 0)
         }
     }
 }

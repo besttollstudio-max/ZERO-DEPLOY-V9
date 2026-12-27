@@ -7,7 +7,7 @@ struct CharacterSelectView: View {
     var body: some View {
         GeometryReader { geo in
             let safeH = geo.size.height
-            let panelWidth = min(max(geo.size.width * 0.43, 308), 372)
+            let panelWidth = min(max(geo.size.width * 0.43, 310), 374)
             let panelHeight = min(max(safeH * 0.72, 248), 292)
 
             ZStack {
@@ -19,7 +19,7 @@ struct CharacterSelectView: View {
                         isNameFocused = false
                     }
 
-                // Top-left authentic back button + subtle top-right sound button
+                // Top bar: Authentic Back Button + Sound Toggle
                 VStack {
                     HStack {
                         ArmyBackButton {
@@ -80,18 +80,18 @@ struct CharacterSelectView: View {
 
     private func mainBluePanel(width: CGFloat, height: CGFloat) -> some View {
         ZStack {
-            // Exact Mobi Army 3 Sky-Blue Panel (#03A1F8)
+            // Authentic Sky-Blue Rounded Panel (#04A2FB)
             RoundedRectangle(cornerRadius: 15, style: .continuous)
                 .fill(
                     LinearGradient(
-                        colors: [Color(hex: 0x05A6FA), Color(hex: 0x03A1F8), Color(hex: 0x0398EB)],
+                        colors: [Color(hex: 0x06A8FF), Color(hex: 0x04A2FB), Color(hex: 0x0397EB)],
                         startPoint: .top,
                         endPoint: .bottom
                     )
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .stroke(Color(hex: 0x4ED0FF).opacity(0.50), lineWidth: 1.4)
+                        .stroke(Color(hex: 0x52D2FF).opacity(0.50), lineWidth: 1.4)
                         .padding(1.5)
                 )
                 .overlay(
@@ -145,8 +145,8 @@ struct CharacterSelectView: View {
                 .padding(.horizontal, 20)
                 .padding(.top, 12)
 
-                // 2. Middle Split: HD Chibi Soldier Left + 3 Golden Buttons Right
-                HStack(alignment: .center, spacing: 8) {
+                // 2. Middle Split: Compact Balanced Character (Left) + 3 Two-Way Golden Buttons (Right)
+                HStack(alignment: .bottom, spacing: 8) {
                     ZStack {
                         PixelCharacterView(
                             hairColor: viewModel.hairColor,
@@ -155,10 +155,11 @@ struct CharacterSelectView: View {
                             bounceTrigger: viewModel.bounceTrigger,
                             isFiringPreview: viewModel.isFiringPreview
                         )
-                        .frame(width: 106, height: 92)
+                        // Compact authentic Army 3 scale — leaves clean sky-blue space above head
+                        .frame(width: 84, height: 87)
                     }
                     .frame(maxWidth: .infinity)
-                    .offset(y: 6)
+                    .padding(.bottom, 2)
                     .contentShape(Rectangle())
                     .onTapGesture {
                         viewModel.triggerCharacterPop()
@@ -167,37 +168,43 @@ struct CharacterSelectView: View {
                     }
 
                     VStack(spacing: 7) {
-                        Button {
-                            isNameFocused = false
-                            viewModel.cycleHairColor()
-                        } label: {
-                            Text(viewModel.hairColor.rawValue)
-                                .frame(maxWidth: .infinity)
-                                .frame(height: 32)
-                        }
-                        .buttonStyle(ArmyGoldButtonStyle(cornerRadius: 11, fontSize: 13.5))
+                        ArmySelectorPillButton(
+                            title: viewModel.hairColor.rawValue,
+                            onPrevious: {
+                                isNameFocused = false
+                                viewModel.cycleHairColor(step: -1)
+                            },
+                            onNext: {
+                                isNameFocused = false
+                                viewModel.cycleHairColor(step: 1)
+                            }
+                        )
 
-                        Button {
-                            isNameFocused = false
-                            viewModel.cycleOutfit()
-                        } label: {
-                            Text(viewModel.outfit.rawValue)
-                                .frame(maxWidth: .infinity)
-                                .frame(height: 32)
-                        }
-                        .buttonStyle(ArmyGoldButtonStyle(cornerRadius: 11, fontSize: 13.5))
+                        ArmySelectorPillButton(
+                            title: viewModel.outfit.rawValue,
+                            onPrevious: {
+                                isNameFocused = false
+                                viewModel.cycleOutfit(step: -1)
+                            },
+                            onNext: {
+                                isNameFocused = false
+                                viewModel.cycleOutfit(step: 1)
+                            }
+                        )
 
-                        Button {
-                            isNameFocused = false
-                            viewModel.cycleWeapon()
-                        } label: {
-                            Text(viewModel.weapon.rawValue)
-                                .frame(maxWidth: .infinity)
-                                .frame(height: 32)
-                        }
-                        .buttonStyle(ArmyGoldButtonStyle(cornerRadius: 11, fontSize: 13.5))
+                        ArmySelectorPillButton(
+                            title: viewModel.weapon.rawValue,
+                            onPrevious: {
+                                isNameFocused = false
+                                viewModel.cycleWeapon(step: -1)
+                            },
+                            onNext: {
+                                isNameFocused = false
+                                viewModel.cycleWeapon(step: 1)
+                            }
+                        )
                     }
-                    .frame(width: width * 0.46)
+                    .frame(width: width * 0.47)
                 }
                 .padding(.horizontal, 16)
 

@@ -22,7 +22,7 @@ final class CharacterSelectViewModel: ObservableObject {
         }
     }
 
-    private let profileStorageKey = "mobi_army3_saved_profile_v2"
+    private let profileStorageKey = "mobi_army3_saved_profile_v3"
 
     init() {
         loadSavedProfile()
@@ -40,28 +40,28 @@ final class CharacterSelectViewModel: ObservableObject {
         )
     }
 
-    func cycleHairColor() {
+    func cycleHairColor(step: Int = 1) {
         let all = HairColorOption.allCases
         if let idx = all.firstIndex(of: hairColor) {
-            hairColor = all[(idx + 1) % all.count]
+            hairColor = all[(idx + step + all.count) % all.count]
         }
         triggerCharacterPop()
         SoundFXManager.shared.playClick()
     }
 
-    func cycleOutfit() {
+    func cycleOutfit(step: Int = 1) {
         let all = OutfitOption.allCases
         if let idx = all.firstIndex(of: outfit) {
-            outfit = all[(idx + 1) % all.count]
+            outfit = all[(idx + step + all.count) % all.count]
         }
         triggerCharacterPop()
         SoundFXManager.shared.playClick()
     }
 
-    func cycleWeapon() {
+    func cycleWeapon(step: Int = 1) {
         let all = WeaponOption.allCases
         if let idx = all.firstIndex(of: weapon) {
-            weapon = all[(idx + 1) % all.count]
+            weapon = all[(idx + step + all.count) % all.count]
         }
         triggerCharacterPop()
         triggerFirePreview()
