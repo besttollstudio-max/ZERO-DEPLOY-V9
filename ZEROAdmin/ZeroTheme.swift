@@ -36,12 +36,21 @@ enum ZeroTheme {
     static let green         = Color(red: 64/255, green: 232/255, blue: 148/255)  // #40E894
     static let cyan          = Color(red: 86/255, green: 214/255, blue: 248/255)  // #56D6F8
     static let amber         = Color(red: 248/255, green: 192/255, blue: 64/255)  // #F8C040
+    static let hazardYellow  = Color(red: 245/255, green: 196/255, blue: 24/255)  // #F5C418
     static let slate         = Color(red: 138/255, green: 148/255, blue: 168/255) // #8A94A8
     static let red           = Color(red: 248/255, green: 82/255, blue: 94/255)   // #F8525E
 
-    // Logo LED ZERO màu nền & đỉnh quét sáng trắng bạc
+    // Logo LED ZERO màu nền & đỉnh quét sáng
     static let logoBaseRGB: (r: Double, g: Double, b: Double) = (112.0 / 255.0, 120.0 / 255.0, 138.0 / 255.0)
     static let logoPeakRGB: (r: Double, g: Double, b: Double) = (250.0 / 255.0, 252.0 / 255.0, 255.0 / 255.0)
+
+    // Logo LED chế độ ĐẾM NGƯỢC (vàng cam cảnh báo)
+    static let logoWarnDimRGB: (r: Double, g: Double, b: Double)  = (110.0 / 255.0, 74.0 / 255.0, 18.0 / 255.0)
+    static let logoWarnPeakRGB: (r: Double, g: Double, b: Double) = (255.0 / 255.0, 206.0 / 255.0, 68.0 / 255.0)
+
+    // Logo LED chế độ BẢO TRÌ SEV-1 (đỏ nháy tắt báo động)
+    static let logoRedOffRGB: (r: Double, g: Double, b: Double)   = (66.0 / 255.0, 20.0 / 255.0, 26.0 / 255.0)
+    static let logoRedPeakRGB: (r: Double, g: Double, b: Double)  = (255.0 / 255.0, 72.0 / 255.0, 86.0 / 255.0)
 }
 
 enum ZeroHaptics {
@@ -55,6 +64,11 @@ enum ZeroHaptics {
         gen.impactOccurred()
     }
 
+    static func heavy() {
+        let gen = UIImpactFeedbackGenerator(style: .heavy)
+        gen.impactOccurred()
+    }
+
     static func success() {
         let gen = UINotificationFeedbackGenerator()
         gen.notificationOccurred(.success)
@@ -63,5 +77,10 @@ enum ZeroHaptics {
     static func warning() {
         let gen = UINotificationFeedbackGenerator()
         gen.notificationOccurred(.warning)
+    }
+
+    static func error() {
+        let gen = UINotificationFeedbackGenerator()
+        gen.notificationOccurred(.error)
     }
 }

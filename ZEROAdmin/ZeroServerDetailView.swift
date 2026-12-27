@@ -72,6 +72,11 @@ struct ZeroServerDetailView: View {
                     isMuted: store.uptimeText == nil
                 )
                 detailRow(
+                    label: "Trạng thái nguồn",
+                    value: store.powerPhase.menuTitle,
+                    isMuted: false
+                )
+                detailRow(
                     label: "Mã thiết bị",
                     value: store.deviceID,
                     isMuted: false

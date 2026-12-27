@@ -35,7 +35,6 @@ struct ZeroAccountSheetHost: View {
     }
 }
 
-// MARK: - Shared Dark Sheet Components
 private struct SheetHeader: View {
     let title: String
     let subtitle: String?
@@ -108,7 +107,6 @@ private struct DarkField: View {
     }
 }
 
-// MARK: - 1. Create Account Sheet
 private struct CreateAccountSheet: View {
     @ObservedObject var store: ZeroAdminStore
     @Environment(\.dismiss) private var dismiss
@@ -196,7 +194,6 @@ private struct CreateAccountSheet: View {
     }
 }
 
-// MARK: - 2. Edit Account Sheet
 private struct EditAccountSheet: View {
     @ObservedObject var store: ZeroAdminStore
     let account: ZeroAccount
@@ -293,7 +290,6 @@ private struct EditAccountSheet: View {
     }
 }
 
-// MARK: - 3. Balance Adjust Sheet
 private struct BalanceAdjustSheet: View {
     @ObservedObject var store: ZeroAdminStore
     let account: ZeroAccount
@@ -395,7 +391,6 @@ private struct BalanceAdjustSheet: View {
     }
 }
 
-// MARK: - 4. Account Orders Sheet
 private struct AccountOrdersSheet: View {
     let account: ZeroAccount
     @Environment(\.dismiss) private var dismiss
@@ -465,7 +460,6 @@ private struct AccountOrdersSheet: View {
     }
 }
 
-// MARK: - 5. Send Notification Sheet
 private struct SendNotifySheet: View {
     @ObservedObject var store: ZeroAdminStore
     let account: ZeroAccount
@@ -510,7 +504,6 @@ private struct SendNotifySheet: View {
     }
 }
 
-// MARK: - 6. Reset Password Sheet
 private struct ResetPasswordSheet: View {
     @ObservedObject var store: ZeroAdminStore
     let account: ZeroAccount

@@ -79,7 +79,7 @@ struct ZeroAccount: Identifiable, Hashable {
     var username: String
     var email: String
     var phone: String
-    var tier: String          // "VIP 3", "VIP 1", "Thành viên"
+    var tier: String
     var status: ZeroAccountStatus
     var balance: Int
     var totalDeposited: Int

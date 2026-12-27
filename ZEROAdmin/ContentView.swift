@@ -8,16 +8,15 @@ struct ContentView: View {
             ZeroTheme.bgOuter
                 .ignoresSafeArea()
 
-            // Bố cục thoáng không viền khung ngoài: giữ cố định Logo + Trạng Thái Server phía trên
             VStack(spacing: 10) {
-                ZeroLogoCardView()
+                ZeroLogoCardView(powerPhase: store.powerPhase)
 
                 ZeroStatusCardView(store: store)
 
                 ZStack {
                     if store.isDetailExpanded {
                         ZeroServerDetailView(store: store)
-                            .zIndex(3)
+                            .zIndex(4)
                             .transition(
                                 .asymmetric(
                                     insertion: .move(edge: .top).combined(with: .opacity),
@@ -26,6 +25,15 @@ struct ContentView: View {
                             )
                     } else if store.activeSection == .accounts {
                         ZeroAccountListView(store: store)
+                            .zIndex(3)
+                            .transition(
+                                .asymmetric(
+                                    insertion: .move(edge: .trailing).combined(with: .opacity),
+                                    removal: .move(edge: .trailing).combined(with: .opacity)
+                                )
+                            )
+                    } else if store.activeSection == .power {
+                        ZeroPowerControlView(store: store)
                             .zIndex(2)
                             .transition(
                                 .asymmetric(
@@ -60,6 +68,7 @@ struct ContentView: View {
                     Text(message)
                         .font(.system(size: 11.5, weight: .medium, design: .monospaced))
                         .foregroundColor(ZeroTheme.textPrimary)
+                        .multilineTextAlignment(.center)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 9)
                         .background(ZeroTheme.bgInput)

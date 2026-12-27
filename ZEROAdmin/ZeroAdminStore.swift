@@ -11,6 +11,7 @@ enum ServerConnectionState {
 enum ZeroActiveSection: Equatable {
     case menu
     case accounts
+    case power
 }
 
 struct ZeroMenuModule: Identifiable {
@@ -20,10 +21,11 @@ struct ZeroMenuModule: Identifiable {
     let accentColor: Color
 }
 
-/// Trạng thái trung tâm của ZERO ADMIN — sạch 100% cấu hình server, tích hợp quản lý tài khoản.
+/// Trạng thái trung tâm của ZERO ADMIN — sạch 100% cấu hình server,
+/// quản lý Danh Sách Tài Khoản + Bật/Tắt Server 3 pha (CORE ONLINE / SHUTDOWN ARMED / CORE LOCKDOWN).
 @MainActor
 final class ZeroAdminStore: ObservableObject {
-    let appVersion = "v1.2"
+    let appVersion = "v1.3"
 
     @Published var serverURL: String = ""
     @Published var connectionState: ServerConnectionState = .unconfigured
@@ -44,15 +46,29 @@ final class ZeroAdminStore: ObservableObject {
     @Published var databaseName: String? = nil
     @Published var uptimeText: String? = nil
 
-    // Danh sách tài khoản (dựng sẵn 2 tài khoản mẫu để xem giao diện & thao tác trực tiếp)
+    // Mục 1: Danh sách tài khoản (dựng sẵn 2 tài khoản mẫu để xem giao diện & bấm thử)
     @Published var accounts: [ZeroAccount] = ZeroAccount.sampleAccounts
     @Published var expandedAccountID: UUID? = nil
+
+    // Mục 2: Điều khiển Bật/Tắt Server & Đếm ngược bảo trì 3 pha
+    @Published var powerPhase: ZeroPowerPhase = .online
+    @Published var selectedGracePreset: ZeroGracePreset = .fiveMin
+    @Published var selectedMaintenanceDuration: ZeroMaintenanceDuration = .thirtyMin
+    @Published var autoReopenOnFinish: Bool = true
+    @Published var graceRemainingSeconds: Int = 300
+    @Published var maintenanceRemainingSeconds: Int = 1800
+
+    // Chọn mẫu & tùy biến khung thông báo gửi App khách
+    @Published var selectedNoticeTemplate: ZeroNoticeTemplate = .vipGold
+    @Published var customNoticeHeadlines: [ZeroNoticeTemplate: String] = [:]
+    @Published var customNoticeBodies: [ZeroNoticeTemplate: String] = [:]
 
     @Published private(set) var deviceID: String = ""
 
     private var toastTask: Task<Void, Never>? = nil
+    private var powerTimerTask: Task<Void, Never>? = nil
 
-    /// 7 mục quản lý server cốt lõi đồng bộ màu & icon theo mẫu
+    /// 7 mục quản lý server cốt lõi đồng bộ màu & icon
     let modules: [ZeroMenuModule] = [
         ZeroMenuModule(
             id: "accounts",
@@ -115,22 +131,61 @@ final class ZeroAdminStore: ObservableObject {
         return serverURL
     }
 
+    /// Nhãn trạng thái ưu tiên phản ánh trực tiếp pha bảo trì / đếm ngược
     var statusLabel: String {
-        switch connectionState {
-        case .unconfigured: return "CHƯA CẤU HÌNH"
-        case .online:       return "SERVER ONLINE"
-        case .offline:      return "MẤT KẾT NỐI"
-        case .maintenance:  return "BẢO TRÌ SEV-1"
+        switch powerPhase {
+        case .lockdown:
+            return "BẢO TRÌ SEV-1"
+        case .countdown:
+            return "ĐẾM NGƯỢC KHÓA"
+        case .online:
+            switch connectionState {
+            case .unconfigured: return "CHƯA CẤU HÌNH"
+            case .online:       return "SERVER ONLINE"
+            case .offline:      return "MẤT KẾT NỐI"
+            case .maintenance:  return "BẢO TRÌ SEV-1"
+            }
         }
     }
 
     var statusColor: Color {
-        switch connectionState {
-        case .unconfigured: return ZeroTheme.textMuted
-        case .online:       return ZeroTheme.green
-        case .offline:      return ZeroTheme.amber
-        case .maintenance:  return ZeroTheme.red
+        switch powerPhase {
+        case .lockdown:
+            return ZeroTheme.red
+        case .countdown:
+            return ZeroTheme.amber
+        case .online:
+            switch connectionState {
+            case .unconfigured: return ZeroTheme.textMuted
+            case .online:       return ZeroTheme.green
+            case .offline:      return ZeroTheme.amber
+            case .maintenance:  return ZeroTheme.red
+            }
         }
+    }
+
+    var statusCountdownPill: String? {
+        switch powerPhase {
+        case .online:
+            return nil
+        case .countdown:
+            return ZeroClockFormat.mmss(graceRemainingSeconds)
+        case .lockdown:
+            if selectedMaintenanceDuration == .indefinite {
+                return "VÔ HẠN"
+            }
+            return ZeroClockFormat.hhmmss(maintenanceRemainingSeconds)
+        }
+    }
+
+    var currentNoticeHeadline: String {
+        let custom = customNoticeHeadlines[selectedNoticeTemplate]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return custom.isEmpty ? selectedNoticeTemplate.defaultHeadline : custom
+    }
+
+    var currentNoticeBody: String {
+        let custom = customNoticeBodies[selectedNoticeTemplate]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return custom.isEmpty ? selectedNoticeTemplate.defaultBody : custom
     }
 
     var totalAccountsCount: Int {
@@ -145,11 +200,16 @@ final class ZeroAdminStore: ObservableObject {
         accounts.filter { $0.status == .locked }.count
     }
 
+    // MARK: - Navigation
     func openModule(_ module: ZeroMenuModule) {
         ZeroHaptics.light()
         if module.id == "accounts" {
             withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) {
                 activeSection = .accounts
+            }
+        } else if module.id == "power" {
+            withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) {
+                activeSection = .power
             }
         } else {
             showToast("\(module.title) · Chưa mở mục con")
@@ -163,6 +223,142 @@ final class ZeroAdminStore: ObservableObject {
         }
     }
 
+    // MARK: - Power & Maintenance Control (3-Phase)
+    func selectGracePreset(_ preset: ZeroGracePreset) {
+        ZeroHaptics.soft()
+        selectedGracePreset = preset
+        if powerPhase == .online {
+            graceRemainingSeconds = preset.rawValue
+        }
+    }
+
+    func cycleMaintenanceDuration() {
+        ZeroHaptics.soft()
+        let all = ZeroMaintenanceDuration.allCases
+        if let idx = all.firstIndex(of: selectedMaintenanceDuration) {
+            let next = all[(idx + 1) % all.count]
+            selectedMaintenanceDuration = next
+            if powerPhase != .lockdown {
+                maintenanceRemainingSeconds = next.rawValue
+            }
+        }
+    }
+
+    func selectNoticeTemplate(_ template: ZeroNoticeTemplate) {
+        ZeroHaptics.soft()
+        withAnimation(.easeInOut(duration: 0.18)) {
+            selectedNoticeTemplate = template
+        }
+    }
+
+    func saveCustomNotice(for template: ZeroNoticeTemplate, headline: String, body: String) {
+        customNoticeHeadlines[template] = headline.trimmingCharacters(in: .whitespacesAndNewlines)
+        customNoticeBodies[template] = body.trimmingCharacters(in: .whitespacesAndNewlines)
+        ZeroHaptics.success()
+        showToast("Đã lưu nội dung \(template.tabTitle)")
+    }
+
+    func resetCustomNotice(for template: ZeroNoticeTemplate) {
+        customNoticeHeadlines.removeValue(forKey: template)
+        customNoticeBodies.removeValue(forKey: template)
+        ZeroHaptics.light()
+        showToast("Đã khôi phục nội dung mặc định")
+    }
+
+    /// Kích hoạt từ thanh trượt an toàn khi đang ONLINE
+    func triggerShutdownFromSlider() {
+        if selectedGracePreset == .immediate {
+            engageLockdownImmediately()
+        } else {
+            startGraceCountdown(seconds: selectedGracePreset.rawValue)
+        }
+    }
+
+    /// Pha 2: Bắt đầu đếm ngược chờ khóa app khách
+    func startGraceCountdown(seconds: Int) {
+        powerTimerTask?.cancel()
+        graceRemainingSeconds = max(1, seconds)
+        withAnimation(.spring(response: 0.36, dampingFraction: 0.84)) {
+            powerPhase = .countdown
+        }
+        ZeroHaptics.warning()
+        showToast("Đã phát lệnh đếm ngược \(ZeroClockFormat.mmss(graceRemainingSeconds)) trước khi khóa")
+
+        powerTimerTask = Task {
+            while !Task.isCancelled && self.powerPhase == .countdown {
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                guard !Task.isCancelled else { return }
+                if self.graceRemainingSeconds > 1 {
+                    self.graceRemainingSeconds -= 1
+                } else {
+                    self.graceRemainingSeconds = 0
+                    self.engageLockdownImmediately()
+                    return
+                }
+            }
+        }
+    }
+
+    /// Hủy đếm ngược quay lại CORE ONLINE
+    func cancelGraceCountdown() {
+        powerTimerTask?.cancel()
+        powerTimerTask = nil
+        graceRemainingSeconds = selectedGracePreset.rawValue
+        withAnimation(.spring(response: 0.36, dampingFraction: 0.84)) {
+            powerPhase = .online
+        }
+        ZeroHaptics.success()
+        showToast("Đã hủy lệnh đếm ngược — Hệ thống tiếp tục chạy")
+    }
+
+    /// Pha 3: Sập cầu dao bảo trì SEV-1 khóa toàn bộ app khách
+    func engageLockdownImmediately() {
+        powerTimerTask?.cancel()
+        powerTimerTask = nil
+        maintenanceRemainingSeconds = selectedMaintenanceDuration.rawValue
+
+        withAnimation(.spring(response: 0.36, dampingFraction: 0.84)) {
+            powerPhase = .lockdown
+        }
+        ZeroHaptics.error()
+        showToast("CORE LOCKDOWN SEV-1 · Đã khóa toàn bộ App khách")
+
+        guard selectedMaintenanceDuration != .indefinite else { return }
+
+        powerTimerTask = Task {
+            while !Task.isCancelled && self.powerPhase == .lockdown {
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                guard !Task.isCancelled else { return }
+                if self.maintenanceRemainingSeconds > 1 {
+                    self.maintenanceRemainingSeconds -= 1
+                } else {
+                    self.maintenanceRemainingSeconds = 0
+                    if self.autoReopenOnFinish {
+                        self.reopenServerFromLockdown(autoTriggered: true)
+                    } else {
+                        self.showToast("Hết giờ bảo trì dự kiến — chờ Admin mở thủ công")
+                    }
+                    return
+                }
+            }
+        }
+    }
+
+    /// Mở lại server trở về Pha 1 (CORE ONLINE)
+    func reopenServerFromLockdown(autoTriggered: Bool = false) {
+        powerTimerTask?.cancel()
+        powerTimerTask = nil
+        graceRemainingSeconds = selectedGracePreset.rawValue
+        maintenanceRemainingSeconds = selectedMaintenanceDuration.rawValue
+
+        withAnimation(.spring(response: 0.36, dampingFraction: 0.84)) {
+            powerPhase = .online
+        }
+        ZeroHaptics.success()
+        showToast(autoTriggered ? "Hết giờ bảo trì · Đã tự động mở lại Server" : "CORE ONLINE · Đã mở lại toàn bộ App khách")
+    }
+
+    // MARK: - Accounts Management
     func account(by id: UUID) -> ZeroAccount? {
         accounts.first(where: { $0.id == id })
     }
@@ -309,6 +505,7 @@ final class ZeroAdminStore: ObservableObject {
         }
     }
 
+    // MARK: - Keychain & Sync
     func reloadFromKeychain() {
         let savedURL = ZeroKeychain.load(account: ZeroKeychain.Account.serverURL)
         self.serverURL = savedURL
@@ -362,7 +559,7 @@ final class ZeroAdminStore: ObservableObject {
             toastMessage = text
         }
         toastTask = Task {
-            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            try? await Task.sleep(nanoseconds: 2_100_000_000)
             guard !Task.isCancelled else { return }
             withAnimation(.easeIn(duration: 0.22)) {
                 toastMessage = nil

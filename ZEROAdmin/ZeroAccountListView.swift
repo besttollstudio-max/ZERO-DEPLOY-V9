@@ -20,8 +20,6 @@ enum AccountSheetKind: Identifiable {
     }
 }
 
-/// Card 3 (Mục Danh Sách Tài Khoản): Giữ nguyên Logo + Thẻ Trạng Thái phía trên,
-/// bên dưới là danh sách tài khoản bấm bung chi tiết đầy đủ ngay tại chỗ + 6 nút thao tác.
 struct ZeroAccountListView: View {
     @ObservedObject var store: ZeroAdminStore
 
@@ -73,7 +71,6 @@ struct ZeroAccountListView: View {
         }
     }
 
-    // MARK: - Header Bar
     private var headerBar: some View {
         HStack(spacing: 7) {
             HStack(spacing: 7) {
@@ -157,7 +154,6 @@ struct ZeroAccountListView: View {
         }
     }
 
-    // MARK: - Search Bar
     private var searchBar: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass")
@@ -198,7 +194,6 @@ struct ZeroAccountListView: View {
         )
     }
 
-    // MARK: - Filter Tabs
     private var filterTabs: some View {
         HStack(spacing: 6) {
             filterButton(title: "Tất cả (\(store.totalAccountsCount))", tab: .all)
@@ -232,7 +227,6 @@ struct ZeroAccountListView: View {
         .buttonStyle(.plain)
     }
 
-    // MARK: - Account Card (Collapsed + Expanded Accordion)
     private func accountCard(_ account: ZeroAccount, isExpanded: Bool) -> some View {
         VStack(spacing: 0) {
             Button {
