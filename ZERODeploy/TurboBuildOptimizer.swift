@@ -28,7 +28,7 @@ struct MacOSRunnerItem: Identifiable, Codable, Equatable, Hashable, Sendable {
 
     /// Quét bảng Available Images trong README.md của actions/runner-images để tự động bắt cụm macOS mới & lọc bỏ cụm đã khai tử.
     static func parseFromRunnerImagesReadme(_ markdown: String) -> [MacOSRunnerItem] {
-        guard let regex = try? NSRegularExpression(pattern: "`(macos-[a-z0-9\-]+)`", options: [.caseInsensitive]) else {
+        guard let regex = try? NSRegularExpression(pattern: "`(macos-[a-z0-9-]+)`", options: [.caseInsensitive]) else {
             return []
         }
 

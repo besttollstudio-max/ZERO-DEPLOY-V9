@@ -166,6 +166,17 @@ struct RunDiagnosticSnapshot: Equatable, Sendable {
     let annotations: [GitHubCheckAnnotation]
 
     var quickVietnameseDiagnosis: String {
+        // 1. Nếu có bước biên dịch thực sự thất bại (vd: xcodebuild / xcodegen) -> ưu tiên báo lỗi bước đó trước!
+        if let failedStep = jobs.flatMap({ $0.steps }).first(where: { $0.conclusion == "failure" }) {
+            return "Lỗi tại bước '\(failedStep.name)' — bấm 'Copy Lỗi Gửi AI' để sửa ngay."
+        }
+        // 2. Sau đó mới xét các Annotation mức failure/error (như runner hết hỗ trợ, billing, internal error)
+        for ann in annotations where ann.isFailure {
+            if let hint = ann.vietnameseHint {
+                return hint
+            }
+        }
+        // 3. Nếu job chưa kịp chạy bước nào -> xét cả notice (như quá tải capacity constraints)
         for ann in annotations {
             if let hint = ann.vietnameseHint {
                 return hint
@@ -177,11 +188,8 @@ struct RunDiagnosticSnapshot: Equatable, Sendable {
         if status == "queued" || status == "waiting" {
             return "Đang xếp hàng chờ máy ảo macOS trống trên GitHub."
         }
-        if let failedStep = jobs.flatMap({ $0.steps }).first(where: { $0.conclusion == "failure" }) {
-            return "Lỗi tại bước '\(failedStep.name)' — bấm 'Sao chép Báo Lỗi Gửi AI' để sửa ngay."
-        }
         if conclusion == "failure" {
-            return "Phiên đúc gặp lỗi — bấm 'Sao chép Báo Lỗi Gửi AI' để lấy trọn bộ thông số gửi sửa."
+            return "Phiên đúc gặp lỗi — bấm 'Copy Lỗi Gửi AI' để lấy trọn bộ thông số gửi sửa."
         }
         if conclusion == "success" {
             return "Phiên đúc thành công hoàn toàn."

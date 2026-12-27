@@ -8,8 +8,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "1.7.3"
-    CURRENT_PROJECT_VERSION: "14"
+    MARKETING_VERSION: "1.7.4"
+    CURRENT_PROJECT_VERSION: "15"
     IPHONEOS_DEPLOYMENT_TARGET: "16.0"
     TARGETED_DEVICE_FAMILY: "1"
     CODE_SIGNING_ALLOWED: "NO"
@@ -35,8 +35,8 @@ targets:
       path: ZERODeploy/Resources/Info.plist
       properties:
         CFBundleDisplayName: "ZERO DEPLOY"
-        CFBundleShortVersionString: "1.7.3"
-        CFBundleVersion: "14"
+        CFBundleShortVersionString: "1.7.4"
+        CFBundleVersion: "15"
         LSRequiresIPhoneOS: true
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: false
