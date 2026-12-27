@@ -224,4 +224,29 @@ extension GitHubAPIClient {
         }
         return .success(newSha)
     }
+
+    // MARK: - Auto-Discover Live macOS Runners from actions/runner-images
+
+    func fetchAvailableMacOSRunners(token: String) async -> Result<[MacOSRunnerItem], GitHubAPIError> {
+        let rawRes = await downloadFileRaw(
+            token: token,
+            owner: "actions",
+            repo: "runner-images",
+            path: "README.md",
+            branch: "main"
+        )
+        switch rawRes {
+        case .failure(let err):
+            return .failure(err)
+        case .success(let data):
+            guard let markdown = String(data: data, encoding: .utf8) else {
+                return .failure(GitHubAPIError(statusCode: 0, message: "Không đọc được danh sách cụm từ GitHub"))
+            }
+            let parsed = MacOSRunnerItem.parseFromRunnerImagesReadme(markdown)
+            guard !parsed.isEmpty else {
+                return .failure(GitHubAPIError(statusCode: 0, message: "Chưa tìm thấy bảng cụm macOS mới"))
+            }
+            return .success(parsed)
+        }
+    }
 }

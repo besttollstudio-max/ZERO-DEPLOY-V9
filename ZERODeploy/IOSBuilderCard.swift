@@ -5,12 +5,14 @@ private enum ActiveIOSSheet: Identifiable {
     case pickZip
     case shareFile(URL)
     case viewFullLog
+    case pickRunner(RunnerPickerMode)
 
     var id: String {
         switch self {
-        case .pickZip:           return "pick_zip"
-        case .shareFile(let u):  return "share_\(u.lastPathComponent)"
-        case .viewFullLog:       return "view_full_log"
+        case .pickZip:              return "pick_zip"
+        case .shareFile(let u):     return "share_\(u.lastPathComponent)"
+        case .viewFullLog:          return "view_full_log"
+        case .pickRunner(let mode): return "pick_runner_\(mode.rawValue)"
         }
     }
 }
@@ -112,6 +114,10 @@ struct IOSBuilderCard: View {
                 ActionLogViewerSheet(vm: vm) { url in
                     activeSheet = .shareFile(url)
                 }
+            case .pickRunner(let mode):
+                MacOSRunnerPickerSheet(vm: vm, mode: mode)
+                    .presentationDetents([.fraction(0.56), .large])
+                    .presentationDragIndicator(.visible)
             }
         }
     }
@@ -252,21 +258,46 @@ struct IOSBuilderCard: View {
                 .font(.system(size: 10.8, design: .monospaced))
                 .foregroundColor(ZeroTheme.textPrimary)
                 .lineLimit(3)
-            Button(action: { vm.copyAIBugReport() }) {
-                HStack(spacing: 6) {
-                    Image(systemName: "doc.on.doc.fill")
-                        .font(.system(size: 11))
-                    Text("Sao chép Báo Lỗi Gửi AI (1 Chạm)")
-                        .font(.system(size: 11.5, weight: .bold, design: .monospaced))
+            HStack(spacing: 7) {
+                Button(action: { vm.copyAIBugReport() }) {
+                    HStack(spacing: 5) {
+                        Image(systemName: "doc.on.doc.fill")
+                            .font(.system(size: 10.5))
+                        Text("Copy Lỗi Gửi AI")
+                            .font(.system(size: 11, weight: .bold, design: .monospaced))
+                            .lineLimit(1)
+                    }
+                    .foregroundColor(ZeroTheme.green)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 33)
+                    .background(ZeroTheme.badgeGreenBg)
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(ZeroTheme.green.opacity(0.55), lineWidth: 1))
                 }
-                .foregroundColor(ZeroTheme.green)
-                .frame(maxWidth: .infinity)
-                .frame(height: 33)
-                .background(ZeroTheme.badgeGreenBg)
-                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(ZeroTheme.green.opacity(0.55), lineWidth: 1))
+                .buttonStyle(ZeroScaleButtonStyle())
+
+                Button(action: {
+                    ZeroHaptics.light()
+                    activeSheet = .pickRunner(.switchAndRebuild)
+                }) {
+                    HStack(spacing: 4) {
+                        Image(systemName: "cpu.fill")
+                            .font(.system(size: 10.5))
+                        Text("Đổi Cụm")
+                            .font(.system(size: 11, weight: .bold, design: .monospaced))
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 9, weight: .bold))
+                    }
+                    .foregroundColor(ZeroTheme.amber)
+                    .padding(.horizontal, 10)
+                    .frame(height: 33)
+                    .background(ZeroTheme.badgeAmberBg)
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(ZeroTheme.amber.opacity(0.55), lineWidth: 1))
+                }
+                .buttonStyle(ZeroScaleButtonStyle())
+                .disabled(vm.isBuildingIPA)
             }
-            .buttonStyle(ZeroScaleButtonStyle())
         }
         .padding(10)
         .background(ZeroTheme.badgeRedBg.opacity(0.5))
@@ -402,39 +433,71 @@ struct IOSBuilderCard: View {
                 }
             }
 
-            VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    Text("Cụm máy ảo macOS (runs-on)")
-                        .font(.system(size: 10.8, weight: .semibold, design: .monospaced))
-                        .foregroundColor(ZeroTheme.textMuted)
-                    Spacer()
-                    Text(vm.iosRunnerOption.shortHint)
-                        .font(.system(size: 9.8, design: .monospaced))
-                        .foregroundColor(ZeroTheme.cyan)
-                        .lineLimit(1)
-                }
-                HStack(spacing: 6) {
-                    ForEach(MacOSRunnerOption.allCases) { opt in
-                        let selected = vm.iosRunnerOption == opt
-                        Button(action: {
-                            ZeroHaptics.selection()
-                            vm.iosRunnerOption = opt
-                        }) {
-                            Text(opt.label)
-                                .font(.system(size: 10.8, weight: selected ? .bold : .medium, design: .monospaced))
-                                .foregroundColor(selected ? ZeroTheme.green : ZeroTheme.textMuted)
-                                .frame(maxWidth: .infinity)
-                                .frame(height: 31)
-                                .background(selected ? ZeroTheme.badgeGreenBg : ZeroTheme.bgInput)
-                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                        .stroke(selected ? ZeroTheme.green.opacity(0.55) : ZeroTheme.hairline, lineWidth: 1)
-                                )
+            // Nút chọn cụm macOS gọn 1 dòng (chạm mở bảng nổi kiểu iOS cuộn mượt + tự cập nhật cụm mới)
+            HStack(spacing: 7) {
+                Button(action: {
+                    ZeroHaptics.light()
+                    activeSheet = .pickRunner(.selectForPush)
+                }) {
+                    HStack(spacing: 7) {
+                        Image(systemName: "cpu.fill")
+                            .font(.system(size: 11.5, weight: .semibold))
+                            .foregroundColor(ZeroTheme.cyan)
+                        Text("Cụm:")
+                            .font(.system(size: 11, design: .monospaced))
+                            .foregroundColor(ZeroTheme.textMuted)
+                        Text(vm.activeRunnerDisplayLabel)
+                            .font(.system(size: 11.8, weight: .bold, design: .monospaced))
+                            .foregroundColor(ZeroTheme.green)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                        Spacer(minLength: 4)
+                        if vm.isRefreshingRunners {
+                            LiveSpinArc(color: ZeroTheme.cyan, size: 10)
+                        } else {
+                            Image(systemName: "chevron.up.chevron.down")
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundColor(ZeroTheme.textMuted)
                         }
-                        .buttonStyle(.plain)
-                        .disabled(vm.isBuildingIPA)
                     }
+                    .padding(.horizontal, 11)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 36)
+                    .background(ZeroTheme.bgInput)
+                    .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            .stroke(ZeroTheme.cyan.opacity(0.42), lineWidth: 1)
+                    )
+                }
+                .buttonStyle(ZeroScaleButtonStyle())
+                .disabled(vm.isBuildingIPA)
+
+                if !vm.iosSelectedRunner.isEmpty && !vm.isBuildingIPA {
+                    Button(action: { vm.switchRunnerAndRebuildOnGitHub() }) {
+                        HStack(spacing: 4) {
+                            if vm.isSwitchingRunner {
+                                LiveSpinArc(color: ZeroTheme.amber, size: 10.5)
+                            } else {
+                                Image(systemName: "arrow.triangle.2.circlepath")
+                                    .font(.system(size: 10.5, weight: .bold))
+                            }
+                            Text("Đổi & Đúc")
+                                .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                                .lineLimit(1)
+                        }
+                        .foregroundColor(ZeroTheme.amber)
+                        .padding(.horizontal, 10)
+                        .frame(height: 36)
+                        .background(ZeroTheme.badgeAmberBg)
+                        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                .stroke(ZeroTheme.amber.opacity(0.5), lineWidth: 1)
+                        )
+                    }
+                    .buttonStyle(ZeroScaleButtonStyle())
+                    .disabled(vm.isSwitchingRunner || vm.iosSelectedRepo == nil)
                 }
             }
 
@@ -703,15 +766,19 @@ struct IOSBuilderCard: View {
                 .buttonStyle(ZeroScaleButtonStyle())
                 .disabled(vm.isFetchingDiagnostics)
 
-                if let rid = vm.runDiagnostics?.runId ?? vm.latestActionRunId, !vm.isBuildingIPA {
-                    Button(action: { vm.rerunWorkflowRun(runId: rid) }) {
+                if !vm.isBuildingIPA {
+                    Button(action: {
+                        ZeroHaptics.light()
+                        activeSheet = .pickRunner(.switchAndRebuild)
+                    }) {
                         HStack(spacing: 4) {
-                            Image(systemName: "arrow.clockwise").font(.system(size: 11, weight: .bold))
-                            Text("Đúc Lại")
-                                .font(.system(size: 11.2, weight: .bold, design: .monospaced))
+                            Image(systemName: "cpu.fill").font(.system(size: 10.5, weight: .bold))
+                            Text("Đổi Cụm")
+                                .font(.system(size: 11, weight: .bold, design: .monospaced))
+                            Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold))
                         }
                         .foregroundColor(ZeroTheme.amber)
-                        .padding(.horizontal, 12).frame(height: 38)
+                        .padding(.horizontal, 11).frame(height: 38)
                         .background(ZeroTheme.badgeAmberBg)
                         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                         .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(ZeroTheme.amber.opacity(0.5), lineWidth: 1))

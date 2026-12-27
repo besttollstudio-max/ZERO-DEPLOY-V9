@@ -51,7 +51,11 @@ final class DeployViewModel: ObservableObject {
     @Published var neonSubTab: NeonSubTab = .connect
     @Published var repoDetailSubTab: RepoDetailSubTab = .files
 
-    @Published var iosRunnerOption: MacOSRunnerOption = .keepFromZip
+    @Published var iosSelectedRunner: String = ""
+    @Published var availableMacOSRunners: [MacOSRunnerItem] = MacOSRunnerItem.defaults
+    @Published var isRefreshingRunners: Bool = false
+    @Published var runnersLastSyncedAt: Date? = nil
+    @Published var isSwitchingRunner: Bool = false
     @Published var iosDetectedRunnerInZip: String = "macos-latest"
     @Published var iosInjectConcurrency: Bool = true
     @Published var runDiagnostics: RunDiagnosticSnapshot? = nil
@@ -154,7 +158,7 @@ final class DeployViewModel: ObservableObject {
     // MARK: - Managed Tasks (Hủy sạch khi đổi tài khoản / chuyển màn hình)
     private var toastTask: Task<Void, Never>?
     private var reposTask: Task<Void, Never>?
-    private var iosBuildTask: Task<Void, Never>?
+    var iosBuildTask: Task<Void, Never>?
     private var iosTimerTask: Task<Void, Never>?
     private var actionLogsTask: Task<Void, Never>?
     private var recentRunsTask: Task<Void, Never>?
@@ -171,10 +175,10 @@ final class DeployViewModel: ObservableObject {
     private var sourceExportTask: Task<Void, Never>?
 
     // Theo dõi phiên đúc đang chạy để tự nối lại khi mở khóa màn hình iPhone
-    private var activeBuildStartDate: Date? = nil
-    private var activeBuildRepo: GitHubRepo? = nil
-    private var activeBuildRunId: Int? = nil
-    private var activeBuildCommitSha: String? = nil
+    var activeBuildStartDate: Date? = nil
+    var activeBuildRepo: GitHubRepo? = nil
+    var activeBuildRunId: Int? = nil
+    var activeBuildCommitSha: String? = nil
 
     private static let timeFormatter: DateFormatter = {
         let df = DateFormatter()
@@ -187,6 +191,11 @@ final class DeployViewModel: ObservableObject {
     private static let defaultsRenderURLKey = "zero_deploy_render_url"
     private static let defaultsRenderSvcKey = "zero_deploy_render_svc_id"
     private static let defaultsNeonProjKey = "zero_deploy_neon_proj_id"
+    static let defaultsRunnerOptKey = "zero_deploy_ios_runner_opt"
+    static let defaultsRunnerCustomKey = "zero_deploy_ios_runner_custom"
+    static let defaultsSelectedRunnerKey = "zero_deploy_ios_runner_label_v103"
+    static let defaultsCachedRunnersKey = "zero_deploy_cached_macos_runners_v103"
+    static let defaultsRunnersSyncTsKey = "zero_deploy_cached_macos_runners_ts_v103" 
 
     init() {
         accounts = DeployKeychain.loadAccounts()
@@ -199,11 +208,23 @@ final class DeployViewModel: ObservableObject {
         if let savedRender = UserDefaults.standard.string(forKey: Self.defaultsRenderURLKey), !savedRender.isEmpty {
             renderURL = savedRender
         }
+        loadCachedMacOSRunners()
+        if let savedLabel = UserDefaults.standard.string(forKey: Self.defaultsSelectedRunnerKey) {
+            iosSelectedRunner = savedLabel
+        } else if let legacyOpt = UserDefaults.standard.string(forKey: Self.defaultsRunnerOptKey) {
+            if legacyOpt == "custom" {
+                iosSelectedRunner = (UserDefaults.standard.string(forKey: Self.defaultsRunnerCustomKey) ?? "")
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+            } else if legacyOpt != "keep" {
+                iosSelectedRunner = legacyOpt
+            }
+        }
         scanSavedLocalIPA()
         scanLocalInboxZips()
         hasRenderKey = DeployKeychain.loadRenderApiKey() != nil
         if activeAccount != nil {
             loadRepos()
+            refreshAvailableMacOSRunnersIfStale()
         }
         envTrash = DeployKeychain.loadEnvTrash()
         hasNeonKey = DeployKeychain.loadNeonApiKey() != nil
@@ -677,7 +698,7 @@ final class DeployViewModel: ObservableObject {
         let opt = TurboBuildOptimizer.optimize(
             files: iosStagedFiles,
             applyTurboFlags: iosTurboBuildEnabled,
-            runnerOption: iosRunnerOption,
+            runnerLabel: iosSelectedRunner,
             injectConcurrency: iosInjectConcurrency
         )
         let files = opt.files
@@ -800,7 +821,7 @@ final class DeployViewModel: ObservableObject {
         return runs.first
     }
 
-    private func watchAndFetchIPA(
+    func watchAndFetchIPA(
         token: String,
         repo: GitHubRepo,
         targetCommitSha: String?,
@@ -995,7 +1016,7 @@ final class DeployViewModel: ObservableObject {
         }
     }
 
-    private func finishIOSBuildWithError(_ message: String) {
+    func finishIOSBuildWithError(_ message: String) {
         stopIOSTimer()
         isBuildingIPA = false
         clearActiveBuildContext()
@@ -1005,7 +1026,7 @@ final class DeployViewModel: ObservableObject {
         showToast(message, kind: .error, duration: 3.6)
     }
 
-    private func startIOSTimer(from start: Date = Date()) {
+    func startIOSTimer(from start: Date = Date()) {
         stopIOSTimer()
         iosTimerTask = Task { [weak self] in
             while !Task.isCancelled {
