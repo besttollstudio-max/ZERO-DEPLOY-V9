@@ -32,88 +32,118 @@ struct ZeroAccountListView: View {
     }
 
     var body: some View {
+        let palette = store.palette
+        let theme = store.currentTheme
+
         VStack(spacing: 10) {
-            headerBar
+            headerBar(palette: palette)
 
             Rectangle()
-                .fill(ZeroTheme.hairline)
+                .fill(palette.primaryAccent.opacity(0.24))
                 .frame(height: 1)
                 .padding(.horizontal, -12)
 
-            searchBar
+            searchBar(palette: palette)
 
-            filterTabs
+            filterTabs(palette: palette)
 
             ScrollView(.vertical, showsIndicators: false) {
                 if filteredList.isEmpty {
-                    emptyStateView
+                    emptyStateView(palette: palette)
                 } else {
-                    LazyVStack(spacing: 8) {
+                    LazyVStack(spacing: 9) {
                         ForEach(filteredList) { account in
                             let isExpanded = store.expandedAccountID == account.id
-                            accountCard(account, isExpanded: isExpanded)
+                            if isExpanded {
+                                expandedDossierCard(account, palette: palette, theme: theme)
+                            } else {
+                                collapsedAccountRow(account, palette: palette)
+                            }
                         }
                     }
+                    .padding(.vertical, 2)
                     .padding(.bottom, 6)
                 }
             }
         }
         .padding(12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(ZeroTheme.bgInner)
+        .background(palette.cardTintBackground)
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(ZeroTheme.borderCard, lineWidth: 1)
+            ZStack {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(palette.cardBorder, lineWidth: 1.15)
+                ZeroHUDCornerBrackets(
+                    color: palette.bracketColor.opacity(0.82),
+                    secondaryColor: palette.secondaryBracketColor.opacity(0.82),
+                    length: 8,
+                    lineWidth: theme == .tactical ? 1.8 : 1.25,
+                    inset: 4
+                )
+            }
         )
         .sheet(item: $activeSheet) { kind in
             ZeroAccountSheetHost(store: store, kind: kind)
         }
     }
 
-    private var headerBar: some View {
-        HStack(spacing: 7) {
-            HStack(spacing: 7) {
-                Image(systemName: "person.2.fill")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(ZeroTheme.cyan)
-                Text("TÀI KHOẢN (\(store.totalAccountsCount))")
-                    .font(.system(size: 12, weight: .bold, design: .monospaced))
-                    .tracking(0.5)
-                    .foregroundColor(ZeroTheme.textWhite)
-                    .lineLimit(1)
+    // MARK: - Header: [03] TÀI KHOẢN + IDENTITY VAULT · LIVE SYNC
+    private func headerBar(palette: ZeroHUDPalette) -> some View {
+        HStack(spacing: 6) {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 5) {
+                    Text("[03]")
+                        .font(.system(size: 11.5, weight: .heavy, design: .monospaced))
+                        .foregroundColor(palette.primaryAccent)
+                    Text("TÀI KHOẢN")
+                        .font(.system(size: 12, weight: .heavy, design: .monospaced))
+                        .tracking(0.4)
+                        .foregroundColor(ZeroTheme.textWhite)
+                        .lineLimit(1)
+                }
+
+                HStack(spacing: 4) {
+                    Circle()
+                        .fill(ZeroTheme.green)
+                        .frame(width: 5, height: 5)
+                    Text("IDENTITY VAULT · LIVE SYNC")
+                        .font(.system(size: 8.2, weight: .bold, design: .monospaced))
+                        .foregroundColor(ZeroTheme.textMuted)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                }
             }
 
             Spacer(minLength: 4)
 
+            // Nút [ + TẠO ] viền xanh neon
             Button {
                 ZeroHaptics.light()
                 activeSheet = .create
             } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: "plus")
-                        .font(.system(size: 10, weight: .bold))
-                    Text("Tạo")
-                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                }
-                .foregroundColor(ZeroTheme.green)
-                .padding(.horizontal, 9)
-                .padding(.vertical, 6)
-                .background(ZeroTheme.badgeGreenBg)
-                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .strokeBorder(ZeroTheme.borderGreen, lineWidth: 1)
-                )
+                Text("[ + TẠO ]")
+                    .font(.system(size: 10, weight: .heavy, design: .monospaced))
+                    .foregroundColor(ZeroTheme.green)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 6)
+                    .background(ZeroTheme.badgeGreenBg)
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .strokeBorder(ZeroTheme.green.opacity(0.85), lineWidth: 1.1)
+                    )
+                    .shadow(color: ZeroTheme.green.opacity(0.28), radius: 4)
             }
             .buttonStyle(.plain)
 
+            // Nút đồng bộ
             Button {
                 store.refreshAccountsList()
             } label: {
                 Image(systemName: "arrow.clockwise")
-                    .font(.system(size: 11.5, weight: .semibold))
-                    .foregroundColor(ZeroTheme.cyan)
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundColor(palette.primaryAccent)
                     .rotationEffect(.degrees(store.isSyncing ? 360 : 0))
                     .animation(
                         store.isSyncing
@@ -126,22 +156,23 @@ struct ZeroAccountListView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                     .overlay(
                         RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .strokeBorder(ZeroTheme.borderRow, lineWidth: 1)
+                            .strokeBorder(palette.primaryAccent.opacity(0.45), lineWidth: 1)
                     )
             }
             .buttonStyle(.plain)
 
+            // Nút < Menu
             Button {
                 store.returnToMenu()
             } label: {
-                HStack(spacing: 3) {
+                HStack(spacing: 2.5) {
                     Image(systemName: "chevron.left")
                         .font(.system(size: 9.5, weight: .bold))
                     Text("Menu")
-                        .font(.system(size: 11, weight: .medium, design: .monospaced))
+                        .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
                 }
                 .foregroundColor(ZeroTheme.textSecondary)
-                .padding(.horizontal, 9)
+                .padding(.horizontal, 8)
                 .padding(.vertical, 6)
                 .background(ZeroTheme.bgRow)
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -154,21 +185,22 @@ struct ZeroAccountListView: View {
         }
     }
 
-    private var searchBar: some View {
+    // MARK: - Thanh tìm kiếm chìm viền phát sáng có nhãn SCAN ở góc phải
+    private func searchBar(palette: ZeroHUDPalette) -> some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass")
-                .font(.system(size: 12.5, weight: .medium))
-                .foregroundColor(ZeroTheme.textMuted)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundColor(palette.primaryAccent)
 
             ZStack(alignment: .leading) {
                 if searchText.isEmpty {
                     Text("Tìm UID, tên, email, SĐT...")
-                        .font(.system(size: 12, weight: .regular, design: .monospaced))
+                        .font(.system(size: 11.5, weight: .regular, design: .monospaced))
                         .foregroundColor(ZeroTheme.textMuted)
                 }
                 TextField("", text: $searchText)
-                    .font(.system(size: 12, weight: .regular, design: .monospaced))
-                    .foregroundColor(ZeroTheme.textPrimary)
+                    .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                    .foregroundColor(ZeroTheme.textWhite)
                     .autocorrectionDisabled(true)
                     .textInputAutocapitalization(.never)
             }
@@ -183,26 +215,53 @@ struct ZeroAccountListView: View {
                 }
                 .buttonStyle(.plain)
             }
+
+            Text("SCAN")
+                .font(.system(size: 8.8, weight: .heavy, design: .monospaced))
+                .tracking(0.8)
+                .foregroundColor(palette.primaryAccent)
+                .padding(.horizontal, 6.5)
+                .padding(.vertical, 3)
+                .background(palette.primaryAccent.opacity(0.14))
+                .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                        .strokeBorder(palette.primaryAccent.opacity(0.65), lineWidth: 0.8)
+                )
         }
-        .padding(.horizontal, 11)
-        .padding(.vertical, 9)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8.5)
         .background(ZeroTheme.bgInput)
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(ZeroTheme.borderRow, lineWidth: 1)
+                .strokeBorder(palette.primaryAccent.opacity(0.55), lineWidth: 1.05)
         )
+        .shadow(color: palette.primaryAccent.opacity(0.16), radius: 5)
     }
 
-    private var filterTabs: some View {
+    // MARK: - 3 tab lọc HUD: [ TẤT CẢ ], [ ONLINE ], [ LOCKED ]
+    private func filterTabs(palette: ZeroHUDPalette) -> some View {
         HStack(spacing: 6) {
-            filterButton(title: "Tất cả (\(store.totalAccountsCount))", tab: .all)
-            filterButton(title: "Online (\(store.onlineAccountsCount))", tab: .online)
-            filterButton(title: "Đã khóa (\(store.lockedAccountsCount))", tab: .locked)
+            filterButton(
+                title: "[ TẤT CẢ · \(store.totalAccountsCount) ]",
+                tab: .all,
+                activeColor: palette.primaryAccent
+            )
+            filterButton(
+                title: "[ ONLINE · \(store.onlineAccountsCount) ]",
+                tab: .online,
+                activeColor: ZeroTheme.green
+            )
+            filterButton(
+                title: "[ LOCKED · \(store.lockedAccountsCount) ]",
+                tab: .locked,
+                activeColor: ZeroTheme.red
+            )
         }
     }
 
-    private func filterButton(title: String, tab: ZeroAccountFilter) -> some View {
+    private func filterButton(title: String, tab: ZeroAccountFilter, activeColor: Color) -> some View {
         let isSelected = selectedFilter == tab
         return Button {
             ZeroHaptics.soft()
@@ -211,279 +270,358 @@ struct ZeroAccountListView: View {
             }
         } label: {
             Text(title)
-                .font(.system(size: 11, weight: isSelected ? .semibold : .medium, design: .monospaced))
-                .foregroundColor(isSelected ? ZeroTheme.cyan : ZeroTheme.textMuted)
+                .font(.system(size: 9.6, weight: isSelected ? .heavy : .medium, design: .monospaced))
+                .foregroundColor(isSelected ? activeColor : ZeroTheme.textMuted)
                 .lineLimit(1)
-                .minimumScaleFactor(0.85)
+                .minimumScaleFactor(0.72)
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 8)
-                .background(isSelected ? ZeroTheme.badgeCyanBg : ZeroTheme.bgRow)
-                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .padding(.vertical, 7.5)
+                .padding(.horizontal, 3)
+                .background(isSelected ? activeColor.opacity(0.14) : ZeroTheme.bgRow)
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 .overlay(
-                    RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .strokeBorder(isSelected ? ZeroTheme.borderCyan : ZeroTheme.borderRow, lineWidth: 1)
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .strokeBorder(isSelected ? activeColor.opacity(0.85) : ZeroTheme.borderRow, lineWidth: isSelected ? 1.15 : 0.9)
                 )
+                .shadow(color: isSelected ? activeColor.opacity(0.24) : .clear, radius: 4)
         }
         .buttonStyle(.plain)
     }
 
-    private func accountCard(_ account: ZeroAccount, isExpanded: Bool) -> some View {
-        VStack(spacing: 0) {
-            Button {
-                store.toggleExpandedAccount(account.id)
-            } label: {
-                if isExpanded {
-                    expandedHeader(account)
-                } else {
-                    collapsedRow(account)
-                }
-            }
-            .buttonStyle(.plain)
+    // MARK: - Dòng tài khoản khi thu gọn (Thanh nhấn trái + Avatar lục giác mini + Số dư + Đỏ cảnh báo khi LOCKED)
+    private func collapsedAccountRow(_ account: ZeroAccount, palette: ZeroHUDPalette) -> some View {
+        let isLocked = account.isLocked
+        let leftBarColor: Color = isLocked
+            ? ZeroTheme.red
+            : (account.status == .online ? ZeroTheme.green : palette.primaryAccent)
+        let rowBg: Color = isLocked
+            ? ZeroTheme.badgeRedBg.opacity(0.72)
+            : ZeroTheme.bgRow.opacity(0.88)
+        let rowBorder: Color = isLocked
+            ? ZeroTheme.red.opacity(0.75)
+            : ZeroTheme.borderRow
 
-            if isExpanded {
-                Rectangle()
-                    .fill(ZeroTheme.hairline)
-                    .frame(height: 1)
-                    .padding(.horizontal, 12)
+        return Button {
+            store.toggleExpandedAccount(account.id)
+        } label: {
+            HStack(spacing: 9) {
+                RoundedRectangle(cornerRadius: 1.5, style: .continuous)
+                    .fill(leftBarColor)
+                    .frame(width: 3, height: 38)
+                    .shadow(color: leftBarColor.opacity(0.75), radius: 3)
 
-                VStack(spacing: 8.5) {
-                    infoRow(label: "Email", value: account.email)
-                    infoRow(label: "Số dư ví", value: ZeroFormatter.vnd(account.balance), valueColor: ZeroTheme.textWhite)
-                    infoRow(label: "Tổng nạp", value: ZeroFormatter.vnd(account.totalDeposited))
-                    infoRow(label: "Ngày tạo", value: account.createdAt)
-                    infoRow(label: "Đăng nhập cuối", value: account.lastLogin)
-                    infoRow(label: "Địa chỉ IP", value: account.ipAddress)
-                    infoRow(label: "Thiết bị", value: account.deviceInfo)
-                    infoRow(label: "Đơn hàng", value: account.ordersSummary)
-                    infoRow(
-                        label: "Trạng thái",
-                        value: account.displayStatusDetail,
-                        valueColor: account.isLocked ? ZeroTheme.red : ZeroTheme.textPrimary
-                    )
-                }
-                .padding(.horizontal, 12)
-                .padding(.top, 11)
-                .padding(.bottom, 12)
+                ZeroHexAvatarView(
+                    initials: account.initials,
+                    accent: leftBarColor,
+                    size: 34,
+                    showRadarRing: false
+                )
 
-                actionGrid(for: account)
-                    .padding(.horizontal, 10)
-                    .padding(.bottom, 11)
-            }
-        }
-        .background(isExpanded ? ZeroTheme.bgRow : ZeroTheme.bgRow.opacity(0.65))
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(isExpanded ? ZeroTheme.borderActive : ZeroTheme.borderRow, lineWidth: 1)
-        )
-    }
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 5) {
+                        Text(account.uid)
+                            .font(.system(size: 9.2, weight: .bold, design: .monospaced))
+                            .foregroundColor(isLocked ? ZeroTheme.neonRed : ZeroTheme.textMuted)
+                        tierBadge(account.tier, isVIP: account.isVIP)
+                    }
 
-    private func collapsedRow(_ account: ZeroAccount) -> some View {
-        HStack(spacing: 10) {
-            ZStack {
-                Circle()
-                    .fill(ZeroTheme.bgAvatar)
-                    .frame(width: 34, height: 34)
-                Image(systemName: "person.fill")
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundColor(ZeroTheme.textSecondary)
-            }
-
-            VStack(alignment: .leading, spacing: 3) {
-                Text("UID \(account.uid)")
-                    .font(.system(size: 10, weight: .medium, design: .monospaced))
-                    .foregroundColor(ZeroTheme.textMuted)
-
-                HStack(spacing: 5) {
                     Text(account.username)
-                        .font(.system(size: 12.5, weight: .bold, design: .monospaced))
+                        .font(.system(size: 12, weight: .bold, design: .monospaced))
                         .foregroundColor(ZeroTheme.textWhite)
                         .lineLimit(1)
 
-                    Text("·")
-                        .font(.system(size: 11, design: .monospaced))
-                        .foregroundColor(ZeroTheme.textMuted)
-
-                    tierBadge(account.tier, isVIP: account.isVIP)
+                    Text(ZeroFormatter.vnd(account.balance))
+                        .font(.system(size: 10.2, weight: .bold, design: .monospaced))
+                        .foregroundColor(isLocked ? ZeroTheme.neonRed : ZeroTheme.green)
+                        .lineLimit(1)
                 }
 
-                Text(account.email)
-                    .font(.system(size: 10.5, weight: .regular, design: .monospaced))
-                    .foregroundColor(ZeroTheme.textMuted)
-                    .lineLimit(1)
+                Spacer(minLength: 4)
+
+                VStack(alignment: .trailing, spacing: 5) {
+                    statusBadge(account.status)
+                    HStack(spacing: 2) {
+                        Text("HỒ SƠ")
+                            .font(.system(size: 8.2, weight: .bold, design: .monospaced))
+                            .foregroundColor(isLocked ? ZeroTheme.neonRed.opacity(0.9) : ZeroTheme.textMuted)
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 8.5, weight: .bold))
+                            .foregroundColor(isLocked ? ZeroTheme.neonRed : palette.primaryAccent)
+                    }
+                }
             }
-
-            Spacer(minLength: 6)
-
-            statusBadge(account.status, uppercase: false)
-
-            Image(systemName: "chevron.right")
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundColor(ZeroTheme.textMuted.opacity(0.75))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 9.5)
+            .background(rowBg)
+            .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .strokeBorder(rowBorder, lineWidth: isLocked ? 1.2 : 1.0)
+            )
+            .shadow(color: isLocked ? ZeroTheme.red.opacity(0.22) : .clear, radius: 6)
+            .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
         }
-        .padding(.horizontal, 11)
-        .padding(.vertical, 10)
-        .contentShape(Rectangle())
+        .buttonStyle(.plain)
     }
 
-    private func expandedHeader(_ account: ZeroAccount) -> some View {
-        HStack(alignment: .center, spacing: 10) {
+    // MARK: - Thẻ tài khoản khi bung chi tiết: "HỒ SƠ ĐỐI TƯỢNG" (Double Neon Bezel + L-Brackets + Kính vân chéo + Hex Avatar Radar + 2-col specs + 2x3 commands)
+    private func expandedDossierCard(_ account: ZeroAccount, palette: ZeroHUDPalette, theme: ZeroHUDTheme) -> some View {
+        let isLocked = account.isLocked
+        let primary: Color = isLocked ? ZeroTheme.red : palette.primaryAccent
+        let secondary: Color = isLocked ? ZeroTheme.hazardYellow : palette.secondaryAccent
+
+        return TimelineView(.animation(minimumInterval: 1.0 / 24.0)) { timeline in
+            let pulse = 0.5 + 0.5 * sin(timeline.date.timeIntervalSinceReferenceDate * (isLocked ? 5.2 : 2.6))
+
             ZStack {
-                Circle()
-                    .fill(ZeroTheme.bgAvatar)
-                    .frame(width: 36, height: 36)
-                Image(systemName: "person.fill")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundColor(ZeroTheme.textWhite)
-            }
+                ZeroTacticalGlassBackdrop(
+                    accent: primary,
+                    secondaryAccent: secondary,
+                    showCircuit: theme == .quantum && !isLocked,
+                    radialOrigin: UnitPoint(x: 0.22, y: 0.16)
+                )
 
-            VStack(alignment: .leading, spacing: 4) {
-                Text("UID \(account.uid)")
-                    .font(.system(size: 10, weight: .medium, design: .monospaced))
-                    .foregroundColor(ZeroTheme.textMuted)
+                VStack(spacing: 10) {
+                    // Top Dossier Strip: UID + SECURITY: VERIFIED + Thu gọn
+                    Button {
+                        store.toggleExpandedAccount(account.id)
+                    } label: {
+                        VStack(spacing: 9) {
+                            HStack(spacing: 6) {
+                                Text("UID \(account.uid)")
+                                    .font(.system(size: 9.5, weight: .heavy, design: .monospaced))
+                                    .foregroundColor(primary)
 
-                Text(account.username)
-                    .font(.system(size: 13, weight: .bold, design: .monospaced))
-                    .foregroundColor(ZeroTheme.textWhite)
-                    .lineLimit(1)
+                                Text("·")
+                                    .foregroundColor(ZeroTheme.textMuted)
 
-                HStack(spacing: 6) {
-                    statusBadge(account.status, uppercase: true)
-                    tierBadge(account.tier, isVIP: account.isVIP)
+                                Text(account.securityHeaderCode)
+                                    .font(.system(size: 9.0, weight: .heavy, design: .monospaced))
+                                    .foregroundColor(isLocked ? ZeroTheme.neonRed : ZeroTheme.green)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.75)
+
+                                Spacer(minLength: 4)
+
+                                HStack(spacing: 3) {
+                                    Image(systemName: "chevron.up")
+                                        .font(.system(size: 9, weight: .bold))
+                                    Text("Thu gọn")
+                                        .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                                }
+                                .foregroundColor(ZeroTheme.textMuted)
+                            }
+
+                            // Hero Subject Row: Hex Avatar + Radar Ring + Identity & Badges
+                            HStack(spacing: 11) {
+                                ZeroHexAvatarView(
+                                    initials: account.initials,
+                                    accent: primary,
+                                    secondaryAccent: secondary,
+                                    size: 42,
+                                    showRadarRing: true
+                                )
+
+                                VStack(alignment: .leading, spacing: 5) {
+                                    Text(account.username)
+                                        .font(.system(size: 13.5, weight: .heavy, design: .monospaced))
+                                        .foregroundColor(ZeroTheme.textWhite)
+                                        .lineLimit(1)
+
+                                    HStack(spacing: 6) {
+                                        statusBadge(account.status)
+                                        tierBadge(account.tier, isVIP: account.isVIP)
+                                    }
+
+                                    Text("SĐT: \(account.phone)")
+                                        .font(.system(size: 9.5, weight: .medium, design: .monospaced))
+                                        .foregroundColor(ZeroTheme.textSecondary)
+                                        .lineLimit(1)
+                                }
+
+                                Spacer(minLength: 2)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+
+                    Rectangle()
+                        .fill(primary.opacity(0.28))
+                        .frame(height: 1)
+
+                    // Khung thông số 2 cột sắc nét
+                    VStack(spacing: 6) {
+                        HStack(spacing: 6) {
+                            specCell(
+                                label: "SỐ DƯ VÍ",
+                                value: ZeroFormatter.vnd(account.balance),
+                                valueColor: ZeroTheme.green,
+                                borderTint: ZeroTheme.green.opacity(0.45)
+                            )
+                            specCell(
+                                label: "TỔNG NẠP",
+                                value: ZeroFormatter.vnd(account.totalDeposited),
+                                valueColor: ZeroTheme.hazardYellow,
+                                borderTint: ZeroTheme.borderRow
+                            )
+                        }
+
+                        HStack(spacing: 6) {
+                            specCell(
+                                label: "EMAIL",
+                                value: account.email,
+                                valueColor: ZeroTheme.textPrimary,
+                                borderTint: ZeroTheme.borderRow
+                            )
+                            specCell(
+                                label: "ĐƠN HÀNG",
+                                value: account.ordersSummary,
+                                valueColor: palette.primaryAccent,
+                                borderTint: ZeroTheme.borderRow
+                            )
+                        }
+
+                        HStack(spacing: 6) {
+                            specCell(
+                                label: "ĐỊA CHỈ IP",
+                                value: account.ipAddress,
+                                valueColor: ZeroTheme.textSecondary,
+                                borderTint: ZeroTheme.borderRow
+                            )
+                            specCell(
+                                label: "THIẾT BỊ",
+                                value: account.deviceInfo,
+                                valueColor: ZeroTheme.textSecondary,
+                                borderTint: ZeroTheme.borderRow
+                            )
+                        }
+
+                        HStack(spacing: 6) {
+                            specCell(
+                                label: "ĐĂNG NHẬP CUỐI",
+                                value: account.lastLogin,
+                                valueColor: ZeroTheme.textSecondary,
+                                borderTint: ZeroTheme.borderRow
+                            )
+                            specCell(
+                                label: "TRẠNG THÁI",
+                                value: account.displayStatusDetail,
+                                valueColor: isLocked ? ZeroTheme.neonRed : ZeroTheme.green,
+                                borderTint: isLocked ? ZeroTheme.red.opacity(0.6) : ZeroTheme.borderRow
+                            )
+                        }
+                    }
+
+                    // Lưới 2x3 gồm 6 nút lệnh chiến thuật rõ màu ngữ nghĩa
+                    tacticalActionGrid(for: account, palette: palette)
                 }
+                .padding(12)
             }
-
-            Spacer(minLength: 6)
-
-            HStack(spacing: 4) {
-                Image(systemName: "chevron.up")
-                    .font(.system(size: 9.5, weight: .semibold))
-                Text("Thu gọn")
-                    .font(.system(size: 11, weight: .medium, design: .monospaced))
-            }
-            .foregroundColor(ZeroTheme.textMuted)
+            .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+            .overlay(
+                ZeroDoubleNeonBezelOverlay(
+                    accent: primary,
+                    barAccent: secondary,
+                    pulse: pulse,
+                    cornerRadius: 13,
+                    bracketWidth: theme.cornerBracketWidth,
+                    showPlasmaBars: false
+                )
+            )
+            .shadow(color: primary.opacity(0.24 + 0.14 * pulse), radius: 10)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 11)
-        .contentShape(Rectangle())
     }
 
-    private func statusBadge(_ status: ZeroAccountStatus, uppercase: Bool) -> some View {
-        HStack(spacing: 4) {
-            Circle()
-                .fill(status.dotColor)
-                .frame(width: 6, height: 6)
-            Text(uppercase ? status.upperBadgeText : status.badgeText)
-                .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                .foregroundColor(status.textColor)
+    private func specCell(label: String, value: String, valueColor: Color, borderTint: Color) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(label)
+                .font(.system(size: 8.2, weight: .bold, design: .monospaced))
+                .foregroundColor(ZeroTheme.textMuted)
+                .lineLimit(1)
+            Text(value)
+                .font(.system(size: 10.2, weight: .bold, design: .monospaced))
+                .foregroundColor(valueColor)
+                .lineLimit(1)
+                .minimumScaleFactor(0.72)
         }
-        .padding(.horizontal, 7)
-        .padding(.vertical, 3)
-        .background(status.badgeBg)
-        .clipShape(Capsule())
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 6.5)
+        .background(Color.black.opacity(0.36))
+        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
         .overlay(
-            Capsule()
-                .strokeBorder(status.badgeBorder, lineWidth: 1)
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .strokeBorder(borderTint, lineWidth: 0.85)
         )
     }
 
-    private func tierBadge(_ tier: String, isVIP: Bool) -> some View {
-        Text(tier)
-            .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
-            .foregroundColor(isVIP ? ZeroTheme.amber : ZeroTheme.textSecondary)
-            .padding(.horizontal, 6)
-            .padding(.vertical, 2)
-            .background(isVIP ? ZeroTheme.badgeAmberBg : ZeroTheme.bgInput)
-            .clipShape(Capsule())
-            .overlay(
-                Capsule()
-                    .strokeBorder(isVIP ? ZeroTheme.borderAmber : ZeroTheme.borderRow, lineWidth: 1)
-            )
-    }
-
-    private func infoRow(label: String, value: String, valueColor: Color = ZeroTheme.textPrimary) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(label)
-                .font(.system(size: 11, weight: .regular, design: .monospaced))
-                .foregroundColor(ZeroTheme.textMuted)
-                .lineLimit(1)
-
-            Spacer(minLength: 8)
-
-            Text(value)
-                .font(.system(size: 11, weight: .medium, design: .monospaced))
-                .foregroundColor(valueColor)
-                .multilineTextAlignment(.trailing)
-                .lineLimit(1)
-                .minimumScaleFactor(0.82)
-        }
-    }
-
-    private func actionGrid(for account: ZeroAccount) -> some View {
+    // Lưới 2x3 (6 nút lệnh chiến thuật rõ màu ngữ nghĩa)
+    private func tacticalActionGrid(for account: ZeroAccount, palette: ZeroHUDPalette) -> some View {
         VStack(spacing: 6) {
             HStack(spacing: 6) {
-                actionButton(
+                tacticalCommandButton(
                     title: "Sửa TK",
                     icon: "pencil",
-                    tint: ZeroTheme.textPrimary,
-                    bg: ZeroTheme.bgInput,
-                    border: ZeroTheme.borderRow
+                    tint: ZeroTheme.cyan,
+                    bg: ZeroTheme.badgeCyanBg.opacity(0.75),
+                    border: ZeroTheme.borderCyan
                 ) {
                     ZeroHaptics.light()
                     activeSheet = .edit(account.id)
                 }
 
-                actionButton(
-                    title: "Cộng/Trừ tiền",
+                tacticalCommandButton(
+                    title: "Cộng/Trừ ví",
                     icon: "creditcard.fill",
-                    tint: ZeroTheme.textPrimary,
-                    bg: ZeroTheme.bgInput,
-                    border: ZeroTheme.borderRow
+                    tint: ZeroTheme.green,
+                    bg: ZeroTheme.badgeGreenBg.opacity(0.78),
+                    border: ZeroTheme.borderGreen
                 ) {
                     ZeroHaptics.light()
                     activeSheet = .balance(account.id)
                 }
 
-                actionButton(
-                    title: account.isLocked ? "Mở khóa TK" : "Khóa tài khoản",
+                tacticalCommandButton(
+                    title: account.isLocked ? "Mở khóa TK" : "Khóa TK",
                     icon: account.isLocked ? "lock.open.fill" : "lock.fill",
-                    tint: account.isLocked ? ZeroTheme.green : ZeroTheme.red,
+                    tint: account.isLocked ? ZeroTheme.green : ZeroTheme.neonRed,
                     bg: account.isLocked ? ZeroTheme.badgeGreenBg : ZeroTheme.badgeRedBg,
-                    border: account.isLocked ? ZeroTheme.borderGreen : ZeroTheme.borderRed
+                    border: account.isLocked ? ZeroTheme.green : ZeroTheme.red
                 ) {
                     store.toggleLockAccount(id: account.id)
                 }
             }
 
             HStack(spacing: 6) {
-                actionButton(
+                tacticalCommandButton(
                     title: "Lịch sử đơn",
                     icon: "folder.fill",
-                    tint: ZeroTheme.textPrimary,
-                    bg: ZeroTheme.bgInput,
-                    border: ZeroTheme.borderRow
+                    tint: ZeroTheme.hazardYellow,
+                    bg: ZeroTheme.badgeAmberBg.opacity(0.65),
+                    border: ZeroTheme.borderAmber
                 ) {
                     ZeroHaptics.light()
                     activeSheet = .orders(account.id)
                 }
 
-                actionButton(
-                    title: "Gửi thông báo",
+                tacticalCommandButton(
+                    title: "Thông báo",
                     icon: "bubble.left.fill",
-                    tint: ZeroTheme.textPrimary,
-                    bg: ZeroTheme.bgInput,
-                    border: ZeroTheme.borderRow
+                    tint: ZeroTheme.quantumLilac,
+                    bg: ZeroTheme.badgePurpleBg.opacity(0.72),
+                    border: ZeroTheme.borderPurple
                 ) {
                     ZeroHaptics.light()
                     activeSheet = .notify(account.id)
                 }
 
-                actionButton(
+                tacticalCommandButton(
                     title: "Đổi mật khẩu",
                     icon: "key.fill",
-                    tint: ZeroTheme.textPrimary,
+                    tint: ZeroTheme.amber,
                     bg: ZeroTheme.bgInput,
-                    border: ZeroTheme.borderRow
+                    border: ZeroTheme.borderAmber.opacity(0.85)
                 ) {
                     ZeroHaptics.light()
                     activeSheet = .password(account.id)
@@ -492,7 +630,7 @@ struct ZeroAccountListView: View {
         }
     }
 
-    private func actionButton(
+    private func tacticalCommandButton(
         title: String,
         icon: String,
         tint: Color,
@@ -503,33 +641,66 @@ struct ZeroAccountListView: View {
         Button(action: action) {
             HStack(spacing: 4) {
                 Image(systemName: icon)
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(.system(size: 9.8, weight: .bold))
                 Text(title)
-                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                    .font(.system(size: 9.6, weight: .bold, design: .monospaced))
                     .lineLimit(1)
-                    .minimumScaleFactor(0.75)
+                    .minimumScaleFactor(0.72)
             }
             .foregroundColor(tint)
             .frame(maxWidth: .infinity)
-            .padding(.horizontal, 6)
-            .padding(.vertical, 8)
+            .padding(.horizontal, 5)
+            .padding(.vertical, 8.5)
             .background(bg)
             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .strokeBorder(border, lineWidth: 1)
+                    .strokeBorder(border, lineWidth: 1.0)
             )
         }
         .buttonStyle(.plain)
     }
 
-    private var emptyStateView: some View {
+    private func statusBadge(_ status: ZeroAccountStatus) -> some View {
+        HStack(spacing: 4) {
+            Circle()
+                .fill(status.dotColor)
+                .frame(width: 5.5, height: 5.5)
+            Text(status.upperBadgeText)
+                .font(.system(size: 9.2, weight: .heavy, design: .monospaced))
+                .foregroundColor(status.textColor)
+        }
+        .padding(.horizontal, 6.5)
+        .padding(.vertical, 2.5)
+        .background(status.badgeBg)
+        .clipShape(Capsule())
+        .overlay(
+            Capsule()
+                .strokeBorder(status.badgeBorder, lineWidth: 0.95)
+        )
+    }
+
+    private func tierBadge(_ tier: String, isVIP: Bool) -> some View {
+        Text(tier)
+            .font(.system(size: 9.0, weight: .bold, design: .monospaced))
+            .foregroundColor(isVIP ? ZeroTheme.hazardYellow : ZeroTheme.textSecondary)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(isVIP ? ZeroTheme.badgeAmberBg : ZeroTheme.bgInput)
+            .clipShape(Capsule())
+            .overlay(
+                Capsule()
+                    .strokeBorder(isVIP ? ZeroTheme.borderAmber : ZeroTheme.borderRow, lineWidth: 0.9)
+            )
+    }
+
+    private func emptyStateView(palette: ZeroHUDPalette) -> some View {
         VStack(spacing: 8) {
             Image(systemName: "person.crop.circle.badge.questionmark")
-                .font(.system(size: 24, weight: .light))
-                .foregroundColor(ZeroTheme.textMuted)
-            Text("Không tìm thấy tài khoản phù hợp")
-                .font(.system(size: 12, weight: .medium, design: .monospaced))
+                .font(.system(size: 26, weight: .light))
+                .foregroundColor(palette.primaryAccent.opacity(0.65))
+            Text("Không tìm thấy hồ sơ phù hợp")
+                .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
                 .foregroundColor(ZeroTheme.textMuted)
         }
         .frame(maxWidth: .infinity)

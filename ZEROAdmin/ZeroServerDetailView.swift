@@ -5,12 +5,22 @@ struct ZeroServerDetailView: View {
     @State private var showClearConfirm: Bool = false
 
     var body: some View {
+        let palette = store.palette
+        let theme = store.currentTheme
+
         VStack(spacing: 0) {
-            HStack(spacing: 14) {
-                Text("CHI TIẾT SERVER")
-                    .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
-                    .tracking(0.8)
-                    .foregroundColor(ZeroTheme.textMuted)
+            HStack(spacing: 12) {
+                HStack(spacing: 6) {
+                    Image(systemName: "server.rack")
+                        .font(.system(size: 11.5, weight: .bold))
+                        .foregroundColor(palette.primaryAccent)
+                    Text("CHI TIẾT SERVER & VAULT")
+                        .font(.system(size: 11, weight: .heavy, design: .monospaced))
+                        .tracking(0.6)
+                        .foregroundColor(palette.primaryAccent)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
 
                 Spacer()
 
@@ -23,9 +33,9 @@ struct ZeroServerDetailView: View {
                         Image(systemName: store.isDeleteLocked ? "key" : "key.fill")
                             .font(.system(size: 11, weight: .medium))
                         Text(store.isDeleteLocked ? "Khóa" : "Mở khóa")
-                            .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                            .font(.system(size: 11, weight: .semibold, design: .monospaced))
                     }
-                    .foregroundColor(store.isDeleteLocked ? ZeroTheme.textMuted : ZeroTheme.amber)
+                    .foregroundColor(store.isDeleteLocked ? ZeroTheme.textMuted : ZeroTheme.hazardYellow)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -40,9 +50,9 @@ struct ZeroServerDetailView: View {
                         Image(systemName: "chevron.up")
                             .font(.system(size: 10, weight: .semibold))
                         Text("Gọn")
-                            .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                            .font(.system(size: 11, weight: .semibold, design: .monospaced))
                     }
-                    .foregroundColor(ZeroTheme.textMuted)
+                    .foregroundColor(ZeroTheme.textSecondary)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -51,34 +61,45 @@ struct ZeroServerDetailView: View {
             .padding(.vertical, 12)
 
             Rectangle()
-                .fill(ZeroTheme.hairline)
+                .fill(palette.primaryAccent.opacity(0.25))
                 .frame(height: 1)
 
-            VStack(spacing: 11) {
+            VStack(spacing: 10) {
                 detailRow(
                     label: "Máy chủ",
                     value: store.displayServerHost,
-                    isMuted: !store.isConfigured
+                    isMuted: !store.isConfigured,
+                    accent: palette.primaryAccent
                 )
                 detailRow(
                     label: "Cơ sở dữ liệu",
                     value: store.databaseName ?? "—",
-                    isMuted: store.databaseName == nil
+                    isMuted: store.databaseName == nil,
+                    accent: palette.primaryAccent
                 )
                 detailRow(
                     label: "Uptime",
                     value: store.uptimeText ?? "—",
-                    isMuted: store.uptimeText == nil
+                    isMuted: store.uptimeText == nil,
+                    accent: palette.primaryAccent
                 )
                 detailRow(
                     label: "Core Status",
                     value: store.powerPhase.menuTitle,
-                    isMuted: false
+                    isMuted: false,
+                    accent: store.statusColor
+                )
+                detailRow(
+                    label: "HUD Theme",
+                    value: "\(theme.label) ENGINE · \(store.appVersion)",
+                    isMuted: false,
+                    accent: palette.secondaryAccent
                 )
                 detailRow(
                     label: "Mã thiết bị",
                     value: store.deviceID,
-                    isMuted: false
+                    isMuted: false,
+                    accent: ZeroTheme.textPrimary
                 )
             }
             .padding(.horizontal, 14)
@@ -96,9 +117,9 @@ struct ZeroServerDetailView: View {
             } label: {
                 HStack(spacing: 7) {
                     Image(systemName: "rectangle.portrait.and.arrow.right")
-                        .font(.system(size: 12, weight: .medium))
+                        .font(.system(size: 12, weight: .semibold))
                     Text("Đăng xuất & Xóa khóa Keychain")
-                        .font(.system(size: 12, weight: .medium, design: .monospaced))
+                        .font(.system(size: 11.8, weight: .bold, design: .monospaced))
                 }
                 .foregroundColor(store.isDeleteLocked ? ZeroTheme.red.opacity(0.75) : ZeroTheme.red)
                 .frame(maxWidth: .infinity)
@@ -109,7 +130,7 @@ struct ZeroServerDetailView: View {
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
                         .strokeBorder(
                             ZeroTheme.borderRed.opacity(store.isDeleteLocked ? 0.65 : 0.95),
-                            lineWidth: 1
+                            lineWidth: 1.1
                         )
                 )
             }
@@ -119,11 +140,20 @@ struct ZeroServerDetailView: View {
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(ZeroTheme.bgInner)
+        .background(palette.cardTintBackground)
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(ZeroTheme.borderCard, lineWidth: 1)
+            ZStack {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(palette.activeBorder.opacity(0.78), lineWidth: 1.15)
+                ZeroHUDCornerBrackets(
+                    color: palette.bracketColor,
+                    secondaryColor: palette.secondaryBracketColor,
+                    length: theme.cornerBracketLength,
+                    lineWidth: theme.cornerBracketWidth,
+                    inset: 5
+                )
+            }
         )
         .alert("Xóa toàn bộ khóa Keychain?", isPresented: $showClearConfirm) {
             Button("Hủy", role: .cancel) {}
@@ -135,20 +165,28 @@ struct ZeroServerDetailView: View {
         }
     }
 
-    private func detailRow(label: String, value: String, isMuted: Bool) -> some View {
+    private func detailRow(label: String, value: String, isMuted: Bool, accent: Color) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Text(label)
-                .font(.system(size: 12, weight: .regular, design: .monospaced))
+                .font(.system(size: 11.5, weight: .regular, design: .monospaced))
                 .foregroundColor(ZeroTheme.textMuted)
                 .lineLimit(1)
 
             Spacer(minLength: 8)
 
             Text(value)
-                .font(.system(size: 12, weight: .medium, design: .monospaced))
-                .foregroundColor(isMuted ? ZeroTheme.textMuted : ZeroTheme.textPrimary)
+                .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
+                .foregroundColor(isMuted ? ZeroTheme.textMuted : accent)
                 .lineLimit(1)
                 .truncationMode(.middle)
         }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .background(ZeroTheme.bgRow)
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .strokeBorder(ZeroTheme.borderRow.opacity(0.85), lineWidth: 0.8)
+        )
     }
 }

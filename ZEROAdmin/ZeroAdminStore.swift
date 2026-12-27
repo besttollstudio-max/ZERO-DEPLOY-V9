@@ -16,6 +16,7 @@ enum ZeroActiveSection: Equatable {
 
 struct ZeroMenuModule: Identifiable {
     let id: String
+    let code: String
     let title: String
     let systemIcon: String
     let accentColor: Color
@@ -23,7 +24,12 @@ struct ZeroMenuModule: Identifiable {
 
 @MainActor
 final class ZeroAdminStore: ObservableObject {
-    let appVersion = "v1.3.1"
+    let appVersion = "v1.4.0"
+
+    private static let themeDefaultsKey = "zero_admin_hud_theme_v140"
+
+    // Multi-Theme HUD Engine (CLASSIC / TACTICAL / QUANTUM) — lưu UserDefaults
+    @Published var currentTheme: ZeroHUDTheme = .classic
 
     @Published var serverURL: String = ""
     @Published var connectionState: ServerConnectionState = .unconfigured
@@ -44,11 +50,11 @@ final class ZeroAdminStore: ObservableObject {
     @Published var databaseName: String? = nil
     @Published var uptimeText: String? = nil
 
-    // Mục 1: Danh sách tài khoản
+    // [03] Danh sách tài khoản (Identity Vault)
     @Published var accounts: [ZeroAccount] = ZeroAccount.sampleAccounts
     @Published var expandedAccountID: UUID? = nil
 
-    // Mục 2: Điều khiển Bật/Tắt Server 3 pha (CORE ONLINE / KILLSWITCH ARMED / SEV-1 BLACKOUT)
+    // [01] Điều khiển Bật/Tắt Server 3 pha (CORE ONLINE / KILLSWITCH ARMED / SEV-1 BLACKOUT)
     @Published var powerPhase: ZeroPowerPhase = .online
     @Published var selectedGracePreset: ZeroGracePreset = .fiveMin
     @Published var selectedMaintenanceDuration: ZeroMaintenanceDuration = .thirtyMin
@@ -68,44 +74,51 @@ final class ZeroAdminStore: ObservableObject {
 
     let modules: [ZeroMenuModule] = [
         ZeroMenuModule(
+            id: "power",
+            code: "01",
+            title: "CORE POWER & KILLSWITCH",
+            systemIcon: "power",
+            accentColor: ZeroTheme.green
+        ),
+        ZeroMenuModule(
+            id: "monitor",
+            code: "02",
+            title: "GIÁM SÁT & TIẾN ĐỘ ĐƠN CHẠY",
+            systemIcon: "chart.xyaxis.line",
+            accentColor: ZeroTheme.cyan
+        ),
+        ZeroMenuModule(
             id: "accounts",
-            title: "Danh Sách Tài Khoản",
+            code: "03",
+            title: "QUẢN LÝ TÀI KHOẢN",
             systemIcon: "person.2.fill",
             accentColor: ZeroTheme.cyan
         ),
         ZeroMenuModule(
-            id: "power",
-            title: "Bật/Tắt Server",
-            systemIcon: "power.circle.fill",
-            accentColor: ZeroTheme.green
+            id: "services",
+            code: "04",
+            title: "QUẢN LÝ DỊCH VỤ",
+            systemIcon: "shippingbox.fill",
+            accentColor: ZeroTheme.hazardYellow
         ),
         ZeroMenuModule(
             id: "config",
-            title: "Cấu Hình Server",
-            systemIcon: "slider.horizontal.3",
-            accentColor: ZeroTheme.cyan
-        ),
-        ZeroMenuModule(
-            id: "services",
-            title: "Quản Lý Dịch Vụ",
-            systemIcon: "square.grid.2x2.fill",
-            accentColor: ZeroTheme.amber
-        ),
-        ZeroMenuModule(
-            id: "monitor",
-            title: "Giám Sát & Đơn Chạy",
-            systemIcon: "waveform.path.ecg",
+            code: "05",
+            title: "CẤU HÌNH SERVER & KEYCHAIN VAULT",
+            systemIcon: "gearshape.2.fill",
             accentColor: ZeroTheme.cyan
         ),
         ZeroMenuModule(
             id: "updates",
-            title: "Thông Báo & Cập Nhật",
+            code: "06",
+            title: "THÔNG BÁO & PUSH REALTIME",
             systemIcon: "megaphone.fill",
-            accentColor: ZeroTheme.cyan
+            accentColor: ZeroTheme.amber
         ),
         ZeroMenuModule(
             id: "mailbox",
-            title: "Hộp Thư Bảo Mật",
+            code: "07",
+            title: "HỘP THƯ BẢO MẬT",
             systemIcon: "shield.lefthalf.filled",
             accentColor: ZeroTheme.slate
         )
@@ -113,7 +126,25 @@ final class ZeroAdminStore: ObservableObject {
 
     init() {
         self.deviceID = ZeroKeychain.persistentDeviceID()
+        if let savedRaw = UserDefaults.standard.string(forKey: Self.themeDefaultsKey),
+           let savedTheme = ZeroHUDTheme(rawValue: savedRaw) {
+            self.currentTheme = savedTheme
+        }
         reloadFromKeychain()
+    }
+
+    var palette: ZeroHUDPalette {
+        ZeroHUDPalette.resolve(theme: currentTheme, phase: powerPhase)
+    }
+
+    func selectTheme(_ theme: ZeroHUDTheme) {
+        guard currentTheme != theme else { return }
+        ZeroHaptics.light()
+        withAnimation(.easeInOut(duration: 0.24)) {
+            currentTheme = theme
+        }
+        UserDefaults.standard.set(theme.rawValue, forKey: Self.themeDefaultsKey)
+        showToast("HUD ENGINE · \(theme.label) MODE")
     }
 
     var isConfigured: Bool {
@@ -133,7 +164,7 @@ final class ZeroAdminStore: ObservableObject {
         case .lockdown:
             return "SEV-1 BLACKOUT"
         case .countdown:
-            return "PURGE COUNTDOWN"
+            return "KILLSWITCH ARMED"
         case .online:
             switch connectionState {
             case .unconfigured: return "CHƯA CẤU HÌNH"
@@ -149,11 +180,11 @@ final class ZeroAdminStore: ObservableObject {
         case .lockdown:
             return ZeroTheme.red
         case .countdown:
-            return ZeroTheme.amber
+            return ZeroTheme.hazardYellow
         case .online:
             switch connectionState {
             case .unconfigured: return ZeroTheme.textMuted
-            case .online:       return ZeroTheme.green
+            case .online:       return palette.primaryAccent
             case .offline:      return ZeroTheme.amber
             case .maintenance:  return ZeroTheme.red
             }
@@ -197,18 +228,30 @@ final class ZeroAdminStore: ObservableObject {
     }
 
     // MARK: - Navigation
+    func openModule(id: String) {
+        if let mod = modules.first(where: { $0.id == id }) {
+            openModule(mod)
+        }
+    }
+
     func openModule(_ module: ZeroMenuModule) {
         ZeroHaptics.light()
         if module.id == "accounts" {
             withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) {
+                isDetailExpanded = false
                 activeSection = .accounts
             }
         } else if module.id == "power" {
             withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) {
+                isDetailExpanded = false
                 activeSection = .power
             }
+        } else if module.id == "config" {
+            withAnimation(.spring(response: 0.36, dampingFraction: 0.84)) {
+                isDetailExpanded = true
+            }
         } else {
-            showToast("\(module.title) · Chưa mở mục con")
+            showToast("[\(module.code)] \(module.title) · Chưa mở mục con")
         }
     }
 

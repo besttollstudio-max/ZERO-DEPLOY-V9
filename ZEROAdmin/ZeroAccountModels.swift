@@ -16,9 +16,9 @@ enum ZeroAccountStatus: String, Codable, CaseIterable {
 
     var badgeText: String {
         switch self {
-        case .online:  return "Online"
-        case .offline: return "Offline"
-        case .locked:  return "Đã khóa"
+        case .online:  return "ONLINE"
+        case .offline: return "OFFLINE"
+        case .locked:  return "LOCKED"
         }
     }
 
@@ -26,7 +26,7 @@ enum ZeroAccountStatus: String, Codable, CaseIterable {
         switch self {
         case .online:  return "ONLINE"
         case .offline: return "OFFLINE"
-        case .locked:  return "ĐÃ KHÓA"
+        case .locked:  return "LOCKED"
         }
     }
 
@@ -102,11 +102,21 @@ struct ZeroAccount: Identifiable, Hashable {
 
     var ordersSummary: String {
         let running = String(format: "%02d", runningOrders)
-        return "\(running) đang chạy · \(completedOrders) hoàn thành"
+        return "\(running) chạy · \(completedOrders) xong"
     }
 
     var displayStatusDetail: String {
         isLocked ? "Bị khóa bởi Admin" : securityStatus
+    }
+
+    var securityHeaderCode: String {
+        isLocked ? "SECURITY: LOCKED" : "SECURITY: VERIFIED"
+    }
+
+    var initials: String {
+        let clean = username.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { return "ZR" }
+        return String(clean.prefix(2)).uppercased()
     }
 
     static let sampleAccounts: [ZeroAccount] = [

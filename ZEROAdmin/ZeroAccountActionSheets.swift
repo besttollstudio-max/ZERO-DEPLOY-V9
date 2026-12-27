@@ -19,7 +19,7 @@ struct ZeroAccountSheetHost: View {
                 }
             case .orders(let id):
                 if let acc = store.account(by: id) {
-                    AccountOrdersSheet(account: acc)
+                    AccountOrdersSheet(store: store, account: acc)
                 }
             case .notify(let id):
                 if let acc = store.account(by: id) {
@@ -38,24 +38,30 @@ struct ZeroAccountSheetHost: View {
 private struct SheetHeader: View {
     let title: String
     let subtitle: String?
+    let accent: Color
     let onClose: () -> Void
 
     var body: some View {
         HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.system(size: 13.5, weight: .bold, design: .monospaced))
-                    .foregroundColor(ZeroTheme.textWhite)
+            VStack(alignment: .leading, spacing: 2.5) {
+                HStack(spacing: 6) {
+                    RoundedRectangle(cornerRadius: 1.5, style: .continuous)
+                        .fill(accent)
+                        .frame(width: 3, height: 14)
+                    Text(title)
+                        .font(.system(size: 13, weight: .heavy, design: .monospaced))
+                        .foregroundColor(ZeroTheme.textWhite)
+                }
                 if let sub = subtitle, !sub.isEmpty {
                     Text(sub)
-                        .font(.system(size: 11, weight: .regular, design: .monospaced))
-                        .foregroundColor(ZeroTheme.textMuted)
+                        .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                        .foregroundColor(accent.opacity(0.85))
                 }
             }
             Spacer()
             Button(action: onClose) {
                 Text("Đóng")
-                    .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
                     .foregroundColor(ZeroTheme.textSecondary)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6)
@@ -63,7 +69,7 @@ private struct SheetHeader: View {
                     .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                     .overlay(
                         RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .strokeBorder(ZeroTheme.borderRow, lineWidth: 1)
+                            .strokeBorder(accent.opacity(0.42), lineWidth: 1)
                     )
             }
             .buttonStyle(.plain)
@@ -75,21 +81,22 @@ private struct DarkField: View {
     let label: String
     let placeholder: String
     @Binding var text: String
+    var accent: Color = ZeroTheme.cyan
     var keyboard: UIKeyboardType = .default
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(label)
-                .font(.system(size: 11, weight: .medium, design: .monospaced))
+                .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
                 .foregroundColor(ZeroTheme.textMuted)
             ZStack(alignment: .leading) {
                 if text.isEmpty {
                     Text(placeholder)
-                        .font(.system(size: 12.5, design: .monospaced))
+                        .font(.system(size: 12, design: .monospaced))
                         .foregroundColor(ZeroTheme.textMuted.opacity(0.75))
                 }
                 TextField("", text: $text)
-                    .font(.system(size: 12.5, design: .monospaced))
+                    .font(.system(size: 12, design: .monospaced))
                     .foregroundColor(ZeroTheme.textWhite)
                     .keyboardType(keyboard)
                     .autocorrectionDisabled(true)
@@ -101,7 +108,7 @@ private struct DarkField: View {
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(ZeroTheme.borderRow, lineWidth: 1)
+                    .strokeBorder(accent.opacity(0.38), lineWidth: 1)
             )
         }
     }
@@ -120,22 +127,28 @@ private struct CreateAccountSheet: View {
     private let tiers = ["Thành viên", "VIP 1", "VIP 2", "VIP 3"]
 
     var body: some View {
+        let palette = store.palette
+
         ZStack {
             ZeroTheme.bgOuter.ignoresSafeArea()
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    SheetHeader(title: "TẠO TÀI KHOẢN MỚI", subtitle: "Thêm tài khoản vào danh sách quản lý") {
+                    SheetHeader(
+                        title: "TẠO TÀI KHOẢN MỚI",
+                        subtitle: "IDENTITY VAULT · THÊM HỒ SƠ",
+                        accent: palette.primaryAccent
+                    ) {
                         dismiss()
                     }
 
-                    DarkField(label: "Username *", placeholder: "vd: linhchi_vip", text: $username)
-                    DarkField(label: "Email", placeholder: "vd: linhchi@gmail.com", text: $email, keyboard: .emailAddress)
-                    DarkField(label: "Số điện thoại", placeholder: "vd: 0988 123 456", text: $phone, keyboard: .phonePad)
-                    DarkField(label: "Số dư ban đầu (VNĐ)", placeholder: "0", text: $balanceText, keyboard: .numberPad)
+                    DarkField(label: "Username *", placeholder: "vd: linhchi_vip", text: $username, accent: palette.primaryAccent)
+                    DarkField(label: "Email", placeholder: "vd: linhchi@gmail.com", text: $email, accent: palette.primaryAccent, keyboard: .emailAddress)
+                    DarkField(label: "Số điện thoại", placeholder: "vd: 0988 123 456", text: $phone, accent: palette.primaryAccent, keyboard: .phonePad)
+                    DarkField(label: "Số dư ban đầu (VNĐ)", placeholder: "0", text: $balanceText, accent: palette.primaryAccent, keyboard: .numberPad)
 
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Cấp bậc")
-                            .font(.system(size: 11, weight: .medium, design: .monospaced))
+                            .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
                             .foregroundColor(ZeroTheme.textMuted)
                         HStack(spacing: 6) {
                             ForEach(tiers, id: \.self) { item in
@@ -144,15 +157,15 @@ private struct CreateAccountSheet: View {
                                     tier = item
                                 } label: {
                                     Text(item)
-                                        .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
-                                        .foregroundColor(selected ? ZeroTheme.cyan : ZeroTheme.textSecondary)
+                                        .font(.system(size: 10.2, weight: .bold, design: .monospaced))
+                                        .foregroundColor(selected ? palette.primaryAccent : ZeroTheme.textSecondary)
                                         .frame(maxWidth: .infinity)
                                         .padding(.vertical, 8)
-                                        .background(selected ? ZeroTheme.badgeCyanBg : ZeroTheme.bgRow)
+                                        .background(selected ? palette.primaryAccent.opacity(0.16) : ZeroTheme.bgRow)
                                         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                                         .overlay(
                                             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                                .strokeBorder(selected ? ZeroTheme.borderCyan : ZeroTheme.borderRow, lineWidth: 1)
+                                                .strokeBorder(selected ? palette.primaryAccent : ZeroTheme.borderRow, lineWidth: 1)
                                         )
                                 }
                                 .buttonStyle(.plain)
@@ -172,7 +185,7 @@ private struct CreateAccountSheet: View {
                         dismiss()
                     } label: {
                         Text("Tạo Tài Khoản Ngay")
-                            .font(.system(size: 12.5, weight: .bold, design: .monospaced))
+                            .font(.system(size: 12.5, weight: .heavy, design: .monospaced))
                             .foregroundColor(ZeroTheme.green)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 12)
@@ -180,7 +193,7 @@ private struct CreateAccountSheet: View {
                             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                             .overlay(
                                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .strokeBorder(ZeroTheme.borderGreen, lineWidth: 1)
+                                    .strokeBorder(ZeroTheme.green.opacity(0.85), lineWidth: 1.1)
                             )
                     }
                     .buttonStyle(.plain)
@@ -218,22 +231,28 @@ private struct EditAccountSheet: View {
     }
 
     var body: some View {
+        let palette = store.palette
+
         ZStack {
             ZeroTheme.bgOuter.ignoresSafeArea()
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    SheetHeader(title: "SỬA TÀI KHOẢN", subtitle: "UID \(account.uid) · \(account.username)") {
+                    SheetHeader(
+                        title: "SỬA TÀI KHOẢN",
+                        subtitle: "UID \(account.uid) · \(account.username)",
+                        accent: palette.primaryAccent
+                    ) {
                         dismiss()
                     }
 
-                    DarkField(label: "Username", placeholder: "Username", text: $username)
-                    DarkField(label: "Email", placeholder: "Email", text: $email, keyboard: .emailAddress)
-                    DarkField(label: "Số điện thoại", placeholder: "SĐT", text: $phone, keyboard: .phonePad)
-                    DarkField(label: "Ghi chú trạng thái", placeholder: "Hoạt động (Đã bảo mật)", text: $securityStatus)
+                    DarkField(label: "Username", placeholder: "Username", text: $username, accent: palette.primaryAccent)
+                    DarkField(label: "Email", placeholder: "Email", text: $email, accent: palette.primaryAccent, keyboard: .emailAddress)
+                    DarkField(label: "Số điện thoại", placeholder: "SĐT", text: $phone, accent: palette.primaryAccent, keyboard: .phonePad)
+                    DarkField(label: "Ghi chú trạng thái", placeholder: "Hoạt động (Đã bảo mật)", text: $securityStatus, accent: palette.primaryAccent)
 
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Cấp bậc")
-                            .font(.system(size: 11, weight: .medium, design: .monospaced))
+                            .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
                             .foregroundColor(ZeroTheme.textMuted)
                         HStack(spacing: 6) {
                             ForEach(tiers, id: \.self) { item in
@@ -242,15 +261,15 @@ private struct EditAccountSheet: View {
                                     tier = item
                                 } label: {
                                     Text(item)
-                                        .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
-                                        .foregroundColor(selected ? ZeroTheme.amber : ZeroTheme.textSecondary)
+                                        .font(.system(size: 10.2, weight: .bold, design: .monospaced))
+                                        .foregroundColor(selected ? ZeroTheme.hazardYellow : ZeroTheme.textSecondary)
                                         .frame(maxWidth: .infinity)
                                         .padding(.vertical, 8)
                                         .background(selected ? ZeroTheme.badgeAmberBg : ZeroTheme.bgRow)
                                         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                                         .overlay(
                                             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                                .strokeBorder(selected ? ZeroTheme.borderAmber : ZeroTheme.borderRow, lineWidth: 1)
+                                                .strokeBorder(selected ? ZeroTheme.hazardYellow : ZeroTheme.borderRow, lineWidth: 1)
                                         )
                                 }
                                 .buttonStyle(.plain)
@@ -270,15 +289,15 @@ private struct EditAccountSheet: View {
                         dismiss()
                     } label: {
                         Text("Lưu Thay Đổi")
-                            .font(.system(size: 12.5, weight: .bold, design: .monospaced))
-                            .foregroundColor(ZeroTheme.cyan)
+                            .font(.system(size: 12.5, weight: .heavy, design: .monospaced))
+                            .foregroundColor(palette.primaryAccent)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 12)
-                            .background(ZeroTheme.badgeCyanBg)
+                            .background(palette.primaryAccent.opacity(0.15))
                             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                             .overlay(
                                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .strokeBorder(ZeroTheme.borderCyan, lineWidth: 1)
+                                    .strokeBorder(palette.primaryAccent, lineWidth: 1.1)
                             )
                     }
                     .buttonStyle(.plain)
@@ -302,13 +321,16 @@ private struct BalanceAdjustSheet: View {
     private let presets = [50_000, 100_000, 200_000, 500_000]
 
     var body: some View {
+        let palette = store.palette
+
         ZStack {
             ZeroTheme.bgOuter.ignoresSafeArea()
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     SheetHeader(
                         title: "CỘNG / TRỪ SỐ DƯ VÍ",
-                        subtitle: "\(account.username) · Hiện có \(ZeroFormatter.vnd(account.balance))"
+                        subtitle: "\(account.username) · Hiện có \(ZeroFormatter.vnd(account.balance))",
+                        accent: isAdding ? ZeroTheme.green : ZeroTheme.red
                     ) {
                         dismiss()
                     }
@@ -322,7 +344,7 @@ private struct BalanceAdjustSheet: View {
                         }
                     }
 
-                    DarkField(label: "Số tiền (VNĐ)", placeholder: "100000", text: $amountText, keyboard: .numberPad)
+                    DarkField(label: "Số tiền (VNĐ)", placeholder: "100000", text: $amountText, accent: palette.primaryAccent, keyboard: .numberPad)
 
                     HStack(spacing: 6) {
                         ForEach(presets, id: \.self) { val in
@@ -330,7 +352,7 @@ private struct BalanceAdjustSheet: View {
                                 amountText = "\(val)"
                             } label: {
                                 Text("\(val / 1000)k")
-                                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                                    .font(.system(size: 11, weight: .bold, design: .monospaced))
                                     .foregroundColor(ZeroTheme.textPrimary)
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 8)
@@ -338,14 +360,14 @@ private struct BalanceAdjustSheet: View {
                                     .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                                     .overlay(
                                         RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                            .strokeBorder(ZeroTheme.borderRow, lineWidth: 1)
+                                            .strokeBorder(palette.primaryAccent.opacity(0.35), lineWidth: 1)
                                     )
                             }
                             .buttonStyle(.plain)
                         }
                     }
 
-                    DarkField(label: "Lý do / Ghi chú", placeholder: "vd: Nạp chuyển khoản ngân hàng", text: $note)
+                    DarkField(label: "Lý do / Ghi chú", placeholder: "vd: Nạp chuyển khoản ngân hàng", text: $note, accent: palette.primaryAccent)
 
                     Button {
                         let raw = Int(amountText.filter { $0.isNumber }) ?? 0
@@ -354,7 +376,7 @@ private struct BalanceAdjustSheet: View {
                         dismiss()
                     } label: {
                         Text(isAdding ? "Xác Nhận Cộng Tiền" : "Xác Nhận Trừ Tiền")
-                            .font(.system(size: 12.5, weight: .bold, design: .monospaced))
+                            .font(.system(size: 12.5, weight: .heavy, design: .monospaced))
                             .foregroundColor(isAdding ? ZeroTheme.green : ZeroTheme.red)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 12)
@@ -362,7 +384,7 @@ private struct BalanceAdjustSheet: View {
                             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                             .overlay(
                                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .strokeBorder(isAdding ? ZeroTheme.borderGreen : ZeroTheme.borderRed, lineWidth: 1)
+                                    .strokeBorder(isAdding ? ZeroTheme.green : ZeroTheme.red, lineWidth: 1.1)
                             )
                     }
                     .buttonStyle(.plain)
@@ -376,7 +398,7 @@ private struct BalanceAdjustSheet: View {
     private func modeButton(title: String, active: Bool, color: Color, bg: Color, border: Color, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                .font(.system(size: 12, weight: .bold, design: .monospaced))
                 .foregroundColor(active ? color : ZeroTheme.textMuted)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 10)
@@ -384,7 +406,7 @@ private struct BalanceAdjustSheet: View {
                 .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .strokeBorder(active ? border : ZeroTheme.borderRow, lineWidth: 1)
+                        .strokeBorder(active ? border : ZeroTheme.borderRow, lineWidth: 1.1)
                 )
         }
         .buttonStyle(.plain)
@@ -392,16 +414,20 @@ private struct BalanceAdjustSheet: View {
 }
 
 private struct AccountOrdersSheet: View {
+    @ObservedObject var store: ZeroAdminStore
     let account: ZeroAccount
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
+        let palette = store.palette
+
         ZStack {
             ZeroTheme.bgOuter.ignoresSafeArea()
             VStack(spacing: 12) {
                 SheetHeader(
                     title: "LỊCH SỬ ĐƠN HÀNG",
-                    subtitle: "\(account.username) · \(account.ordersSummary)"
+                    subtitle: "\(account.username) · \(account.ordersSummary)",
+                    accent: palette.primaryAccent
                 ) {
                     dismiss()
                 }
@@ -420,16 +446,16 @@ private struct AccountOrdersSheet: View {
                                 VStack(alignment: .leading, spacing: 6) {
                                     HStack {
                                         Text(order.id)
-                                            .font(.system(size: 11, weight: .bold, design: .monospaced))
-                                            .foregroundColor(ZeroTheme.cyan)
+                                            .font(.system(size: 11, weight: .heavy, design: .monospaced))
+                                            .foregroundColor(palette.primaryAccent)
                                         Spacer()
                                         Text(order.statusText)
-                                            .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
-                                            .foregroundColor(order.isRunning ? ZeroTheme.amber : ZeroTheme.green)
+                                            .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                                            .foregroundColor(order.isRunning ? ZeroTheme.hazardYellow : ZeroTheme.green)
                                     }
 
                                     Text(order.serviceName)
-                                        .font(.system(size: 12.5, weight: .medium, design: .monospaced))
+                                        .font(.system(size: 12, weight: .semibold, design: .monospaced))
                                         .foregroundColor(ZeroTheme.textWhite)
 
                                     HStack {
@@ -447,7 +473,7 @@ private struct AccountOrdersSheet: View {
                                 .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
                                 .overlay(
                                     RoundedRectangle(cornerRadius: 11, style: .continuous)
-                                        .strokeBorder(ZeroTheme.borderCard, lineWidth: 1)
+                                        .strokeBorder(palette.primaryAccent.opacity(0.35), lineWidth: 1)
                                 )
                             }
                         }
@@ -468,29 +494,35 @@ private struct SendNotifySheet: View {
     @State private var message: String = ""
 
     var body: some View {
+        let palette = store.palette
+
         ZStack {
             ZeroTheme.bgOuter.ignoresSafeArea()
             VStack(alignment: .leading, spacing: 14) {
-                SheetHeader(title: "GỬI THÔNG BÁO RIÊNG", subtitle: "Người nhận: \(account.username)") {
+                SheetHeader(
+                    title: "GỬI THÔNG BÁO RIÊNG",
+                    subtitle: "Người nhận: \(account.username)",
+                    accent: palette.secondaryAccent
+                ) {
                     dismiss()
                 }
 
-                DarkField(label: "Nội dung thông báo", placeholder: "Nhập tin nhắn gửi đến tài khoản...", text: $message)
+                DarkField(label: "Nội dung thông báo", placeholder: "Nhập tin nhắn gửi đến tài khoản...", text: $message, accent: palette.secondaryAccent)
 
                 Button {
                     store.notifyAccount(id: account.id, message: message)
                     dismiss()
                 } label: {
                     Text("Gửi Thông Báo")
-                        .font(.system(size: 12.5, weight: .bold, design: .monospaced))
-                        .foregroundColor(ZeroTheme.cyan)
+                        .font(.system(size: 12.5, weight: .heavy, design: .monospaced))
+                        .foregroundColor(palette.secondaryAccent)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
-                        .background(ZeroTheme.badgeCyanBg)
+                        .background(palette.secondaryAccent.opacity(0.16))
                         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                         .overlay(
                             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .strokeBorder(ZeroTheme.borderCyan, lineWidth: 1)
+                                .strokeBorder(palette.secondaryAccent, lineWidth: 1.1)
                         )
                 }
                 .buttonStyle(.plain)
@@ -515,26 +547,30 @@ private struct ResetPasswordSheet: View {
         ZStack {
             ZeroTheme.bgOuter.ignoresSafeArea()
             VStack(alignment: .leading, spacing: 14) {
-                SheetHeader(title: "ĐỔI MẬT KHẨU", subtitle: "Tài khoản: \(account.username)") {
+                SheetHeader(
+                    title: "ĐỔI MẬT KHẨU",
+                    subtitle: "Tài khoản: \(account.username)",
+                    accent: ZeroTheme.hazardYellow
+                ) {
                     dismiss()
                 }
 
-                DarkField(label: "Mật khẩu mới (tối thiểu 4 ký tự)", placeholder: "Nhập mật khẩu mới...", text: $newPassword)
+                DarkField(label: "Mật khẩu mới (tối thiểu 4 ký tự)", placeholder: "Nhập mật khẩu mới...", text: $newPassword, accent: ZeroTheme.hazardYellow)
 
                 Button {
                     store.resetPassword(id: account.id, newPassword: newPassword)
                     dismiss()
                 } label: {
                     Text("Cập Nhật Mật Khẩu")
-                        .font(.system(size: 12.5, weight: .bold, design: .monospaced))
-                        .foregroundColor(ZeroTheme.amber)
+                        .font(.system(size: 12.5, weight: .heavy, design: .monospaced))
+                        .foregroundColor(ZeroTheme.hazardYellow)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
                         .background(ZeroTheme.badgeAmberBg)
                         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                         .overlay(
                             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .strokeBorder(ZeroTheme.borderAmber, lineWidth: 1)
+                                .strokeBorder(ZeroTheme.hazardYellow, lineWidth: 1.1)
                         )
                 }
                 .buttonStyle(.plain)

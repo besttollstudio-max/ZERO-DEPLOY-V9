@@ -1,6 +1,8 @@
 import SwiftUI
 
-/// Card 3 (Mục 2: CORE KILLSWITCH · BẬT/TẮT SERVER — Cinema HUD Edition)
+/// Card 3 ([01] CORE KILLSWITCH · BẬT/TẮT SERVER — Cinema HUD Edition v1.4.0)
+/// Giữ trọn vẹn thiết kế Cinema HUD sắc nét của v1.3.1 và tự đồng bộ viền/ngàm góc/ánh sáng theo Theme khi CORE ONLINE,
+/// đồng thời ưu tiên tuyệt đối tông Vàng/Đỏ báo động SEV-1 khi KILLSWITCH ARMED hoặc BLACKOUT.
 struct ZeroPowerControlView: View {
     @ObservedObject var store: ZeroAdminStore
 
@@ -9,27 +11,31 @@ struct ZeroPowerControlView: View {
     @State private var showClientPreviewSheet: Bool = false
 
     var body: some View {
+        let palette = store.palette
+        let theme = store.currentTheme
+
         VStack(spacing: 0) {
             ZeroHazardStripeBar(
                 height: 7,
-                speed: store.powerPhase == .lockdown ? 38.0 : (store.powerPhase == .countdown ? 30.0 : 18.0)
+                speed: store.powerPhase == .lockdown ? 38.0 : (store.powerPhase == .countdown ? 30.0 : 18.0),
+                stripeColor: topBarStripeColor(theme: theme)
             )
 
             // Header bar
             HStack(spacing: 8) {
                 Image(systemName: "power")
                     .font(.system(size: 14, weight: .heavy))
-                    .foregroundColor(headerAccentColor)
-                    .shadow(color: headerAccentColor.opacity(0.85), radius: 6)
+                    .foregroundColor(headerAccentColor(palette: palette))
+                    .shadow(color: headerAccentColor(palette: palette).opacity(0.85), radius: 6)
 
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("CORE KILLSWITCH")
-                        .font(.system(size: 12, weight: .heavy, design: .monospaced))
-                        .tracking(0.8)
+                    Text("[01] CORE KILLSWITCH")
+                        .font(.system(size: 11.8, weight: .heavy, design: .monospaced))
+                        .tracking(0.6)
                         .foregroundColor(ZeroTheme.textWhite)
-                    Text("BẬT/TẮT SERVER · SEV-1")
+                    Text("BẬT/TẮT SERVER · SEV-1 · \(theme.label)")
                         .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
-                        .foregroundColor(ZeroTheme.textMuted)
+                        .foregroundColor(palette.primaryAccent.opacity(0.82))
                 }
 
                 Spacer()
@@ -41,7 +47,7 @@ struct ZeroPowerControlView: View {
                         Image(systemName: "chevron.left")
                             .font(.system(size: 9.5, weight: .bold))
                         Text("Menu")
-                            .font(.system(size: 11, weight: .medium, design: .monospaced))
+                            .font(.system(size: 11, weight: .semibold, design: .monospaced))
                     }
                     .foregroundColor(ZeroTheme.textSecondary)
                     .padding(.horizontal, 9)
@@ -50,7 +56,7 @@ struct ZeroPowerControlView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                     .overlay(
                         RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .strokeBorder(ZeroTheme.borderRow, lineWidth: 1)
+                            .strokeBorder(palette.primaryAccent.opacity(0.38), lineWidth: 1)
                     )
                 }
                 .buttonStyle(.plain)
@@ -59,12 +65,12 @@ struct ZeroPowerControlView: View {
             .padding(.vertical, 9)
 
             Rectangle()
-                .fill(ZeroTheme.hairline)
+                .fill(palette.primaryAccent.opacity(0.24))
                 .frame(height: 1)
 
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(spacing: 12) {
-                    reactorStatusBox
+                    reactorStatusBox(palette: palette, theme: theme)
 
                     tacticalActionBox
 
@@ -76,31 +82,35 @@ struct ZeroPowerControlView: View {
                         handleSliderCompleted()
                     }
 
-                    gracePeriodSection
+                    gracePeriodSection(palette: palette)
 
-                    vipNoticeSection
+                    vipNoticeSection(palette: palette)
                 }
-                // Padding rộng rãi để quầng sáng Neon Bloom tỏa tự do không bị cắt mép
                 .padding(.horizontal, 13)
                 .padding(.vertical, 12)
             }
 
             ZeroHazardStripeBar(
                 height: 7,
-                speed: store.powerPhase == .lockdown ? 38.0 : (store.powerPhase == .countdown ? 30.0 : 18.0)
+                speed: store.powerPhase == .lockdown ? 38.0 : (store.powerPhase == .countdown ? 30.0 : 18.0),
+                stripeColor: topBarStripeColor(theme: theme)
             )
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(ZeroTheme.bgInner)
+        .background(palette.cardTintBackground)
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(
-                    store.powerPhase == .lockdown
-                        ? ZeroTheme.borderRed
-                        : (store.powerPhase == .countdown ? ZeroTheme.borderAmber : ZeroTheme.borderCard),
-                    lineWidth: 1.1
+            ZStack {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(palette.cardBorder, lineWidth: 1.15)
+                ZeroHUDCornerBrackets(
+                    color: palette.bracketColor.opacity(0.85),
+                    secondaryColor: palette.secondaryBracketColor.opacity(0.85),
+                    length: 8,
+                    lineWidth: theme == .tactical ? 1.8 : 1.25,
+                    inset: 4
                 )
+            }
         )
         .sheet(isPresented: $showEditNoticeSheet) {
             ZeroEditNoticeSheet(store: store, template: store.selectedNoticeTemplate)
@@ -110,27 +120,47 @@ struct ZeroPowerControlView: View {
         }
     }
 
-    private var headerAccentColor: Color {
+    private func topBarStripeColor(theme: ZeroHUDTheme) -> Color {
+        if store.powerPhase == .lockdown { return ZeroTheme.red }
+        if store.powerPhase == .countdown { return ZeroTheme.hazardYellow }
+        switch theme {
+        case .classic:  return ZeroTheme.hazardYellow
+        case .tactical: return ZeroTheme.hazardYellow
+        case .quantum:  return ZeroTheme.quantumCyan.opacity(0.85)
+        }
+    }
+
+    private func headerAccentColor(palette: ZeroHUDPalette) -> Color {
         switch store.powerPhase {
-        case .online:    return ZeroTheme.green
-        case .countdown: return ZeroTheme.amber
+        case .online:    return palette.primaryAccent
+        case .countdown: return ZeroTheme.hazardYellow
         case .lockdown:  return ZeroTheme.red
         }
     }
 
     // MARK: - 1. Khung HUD Lõi Phản Ứng (Viền Đôi Neon + Kính Vân Chéo + Vòng Sóng + Phóng Xạ + ECG)
-    private var reactorStatusBox: some View {
+    private func reactorStatusBox(palette: ZeroHUDPalette, theme: ZeroHUDTheme) -> some View {
         let phase = store.powerPhase
         let accent: Color = {
             switch phase {
-            case .online:    return ZeroTheme.green
+            case .online:
+                switch theme {
+                case .classic:  return ZeroTheme.green
+                case .tactical: return ZeroTheme.hazardYellow
+                case .quantum:  return ZeroTheme.quantumCyan
+                }
             case .countdown: return ZeroTheme.amber
             case .lockdown:  return ZeroTheme.red
             }
         }()
         let barAccent: Color = {
             switch phase {
-            case .online:    return ZeroTheme.neonGreen
+            case .online:
+                switch theme {
+                case .classic:  return ZeroTheme.neonGreen
+                case .tactical: return ZeroTheme.red
+                case .quantum:  return ZeroTheme.quantumPurple
+                }
             case .countdown: return ZeroTheme.hazardYellow
             case .lockdown:  return ZeroTheme.neonRed
             }
@@ -170,7 +200,7 @@ struct ZeroPowerControlView: View {
             }
         }()
 
-        return TimelineView(.animation(minimumInterval: 1.0 / 20.0)) { timeline in
+        return TimelineView(.animation(minimumInterval: 1.0 / 24.0)) { timeline in
             let pulse = 0.5 + 0.5 * sin(timeline.date.timeIntervalSinceReferenceDate * (phase == .online ? 2.8 : 5.5))
 
             ZStack {
@@ -181,25 +211,37 @@ struct ZeroPowerControlView: View {
                     isFastPulse: phase != .online
                 )
 
+                if phase == .online && theme == .quantum {
+                    ZeroQuantumCircuitOverlay(
+                        primaryColor: ZeroTheme.quantumCyan,
+                        secondaryColor: ZeroTheme.quantumPurple,
+                        opacity: 0.24
+                    )
+                }
+
                 VStack(spacing: 5) {
                     HStack {
                         Text(microLeft)
                             .font(.system(size: 8.2, weight: .bold, design: .monospaced))
-                            .foregroundColor(barAccent.opacity(0.82))
+                            .foregroundColor(barAccent.opacity(0.86))
                         Spacer()
                         Text(microRight)
                             .font(.system(size: 8.2, weight: .bold, design: .monospaced))
-                            .foregroundColor(barAccent.opacity(0.82))
+                            .foregroundColor(barAccent.opacity(0.86))
                     }
                     .padding(.horizontal, 18)
 
                     HStack(spacing: 10) {
-                        ZeroRadiationEmblemView(phase: phase, size: 46)
+                        ZeroRadiationEmblemView(
+                            phase: phase,
+                            size: 46,
+                            onlineTheme: theme
+                        )
 
                         VStack(alignment: .leading, spacing: 3) {
                             Text(titleText)
                                 .font(.system(size: 12.5, weight: .heavy, design: .monospaced))
-                                .foregroundColor(barAccent)
+                                .foregroundColor(phase == .online ? accent : barAccent)
                                 .shadow(color: accent.opacity(0.75), radius: 5)
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.78)
@@ -207,7 +249,7 @@ struct ZeroPowerControlView: View {
 
                             Text(subText)
                                 .font(.system(size: 9.2, weight: .semibold, design: .monospaced))
-                                .foregroundColor(ZeroTheme.textPrimary.opacity(0.86))
+                                .foregroundColor(ZeroTheme.textPrimary.opacity(0.88))
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.75)
                                 .monospacedDigit()
@@ -215,7 +257,12 @@ struct ZeroPowerControlView: View {
 
                         Spacer(minLength: 4)
 
-                        ZeroECGWaveformView(phase: phase)
+                        ZeroECGWaveformView(
+                            phase: phase,
+                            width: 60,
+                            height: 40,
+                            onlineTheme: theme
+                        )
                     }
                     .padding(.horizontal, 16)
                     .padding(.bottom, 4)
@@ -224,14 +271,21 @@ struct ZeroPowerControlView: View {
             }
             .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
             .overlay(
-                ZeroDoubleNeonBezelOverlay(accent: accent, barAccent: barAccent, pulse: pulse)
+                ZeroDoubleNeonBezelOverlay(
+                    accent: accent,
+                    barAccent: barAccent,
+                    pulse: pulse,
+                    cornerRadius: 13,
+                    bracketWidth: theme.cornerBracketWidth,
+                    showPlasmaBars: true
+                )
             )
             .shadow(color: accent.opacity(0.22 + 0.18 * pulse), radius: 11)
             .shadow(color: accent.opacity(0.32), radius: 3)
         }
     }
 
-    // MARK: - 2. Nút Hành Động Chiến Thuật Đơn (Còi Đèn Báo Động + Cung Năng Lượng + Chữ Tiếng Anh Hầm Hố)
+    // MARK: - 2. Nút Hành Động Chiến Thuật Đơn (Giữ nguyên nguyên bản Cinema HUD cảnh báo tối cao)
     private var tacticalActionBox: some View {
         let phase = store.powerPhase
         let isReopen = (phase == .lockdown)
@@ -296,14 +350,12 @@ struct ZeroPowerControlView: View {
                         isFastPulse: !isReopen
                     )
 
-                    // Cung năng lượng sáng bên mép trái
                     HStack {
                         ZeroEnergyArcFlank(accent: barAccent, pulse: pulse)
                             .padding(.leading, 8)
                         Spacer()
                     }
 
-                    // Nội dung chữ chiến thuật ở trung tâm + Còi đèn báo động bên phải
                     HStack(spacing: 6) {
                         VStack(alignment: .center, spacing: 4.5) {
                             HStack(spacing: 6) {
@@ -347,7 +399,14 @@ struct ZeroPowerControlView: View {
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
                 .overlay(
-                    ZeroDoubleNeonBezelOverlay(accent: accent, barAccent: barAccent, pulse: pulse)
+                    ZeroDoubleNeonBezelOverlay(
+                        accent: accent,
+                        barAccent: barAccent,
+                        pulse: pulse,
+                        cornerRadius: 13,
+                        bracketWidth: store.currentTheme.cornerBracketWidth,
+                        showPlasmaBars: true
+                    )
                 )
                 .shadow(color: accent.opacity(0.28 + 0.22 * pulse), radius: 12)
                 .shadow(color: accent.opacity(0.35), radius: 3)
@@ -357,7 +416,7 @@ struct ZeroPowerControlView: View {
     }
 
     // MARK: - 3. Đặt Thời Gian Đếm Ngược Trước Khi Khóa (Grace Period)
-    private var gracePeriodSection: some View {
+    private func gracePeriodSection(palette: ZeroHUDPalette) -> some View {
         let displaySeconds: Int = {
             switch store.powerPhase {
             case .online:    return store.selectedGracePreset.rawValue
@@ -378,7 +437,7 @@ struct ZeroPowerControlView: View {
         }()
         let clockColor: Color = {
             switch store.powerPhase {
-            case .online:    return ZeroTheme.amber
+            case .online:    return ZeroTheme.hazardYellow
             case .countdown: return ZeroTheme.amber
             case .lockdown:  return ZeroTheme.neonRed
             }
@@ -388,11 +447,11 @@ struct ZeroPowerControlView: View {
             HStack(spacing: 6) {
                 Image(systemName: "timer")
                     .font(.system(size: 11.5, weight: .bold))
-                    .foregroundColor(ZeroTheme.amber)
+                    .foregroundColor(ZeroTheme.hazardYellow)
                 Text("SHUTDOWN TIMER (GRACE PERIOD)")
                     .font(.system(size: 10.2, weight: .bold, design: .monospaced))
                     .tracking(0.5)
-                    .foregroundColor(ZeroTheme.amber)
+                    .foregroundColor(ZeroTheme.hazardYellow)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
@@ -411,7 +470,7 @@ struct ZeroPowerControlView: View {
                                     .font(.system(size: 7.5))
                             }
                         }
-                        .foregroundColor(isSelected ? ZeroTheme.amber : ZeroTheme.textSecondary)
+                        .foregroundColor(isSelected ? ZeroTheme.hazardYellow : ZeroTheme.textSecondary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.72)
                         .frame(maxWidth: .infinity)
@@ -421,9 +480,9 @@ struct ZeroPowerControlView: View {
                         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                         .overlay(
                             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .strokeBorder(isSelected ? ZeroTheme.amber : ZeroTheme.borderRow, lineWidth: isSelected ? 1.2 : 1)
+                                .strokeBorder(isSelected ? ZeroTheme.hazardYellow : ZeroTheme.borderRow, lineWidth: isSelected ? 1.2 : 1)
                         )
-                        .shadow(color: isSelected ? ZeroTheme.amber.opacity(0.28) : .clear, radius: 5)
+                        .shadow(color: isSelected ? ZeroTheme.hazardYellow.opacity(0.28) : .clear, radius: 5)
                     }
                     .buttonStyle(.plain)
                     .disabled(store.powerPhase != .online)
@@ -461,7 +520,7 @@ struct ZeroPowerControlView: View {
                 .overlay(
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
                         .strokeBorder(
-                            store.powerPhase == .online ? ZeroTheme.borderRow : clockColor.opacity(0.75),
+                            store.powerPhase == .online ? palette.primaryAccent.opacity(0.35) : clockColor.opacity(0.75),
                             lineWidth: 1.1
                         )
                 )
@@ -476,10 +535,10 @@ struct ZeroPowerControlView: View {
                                 .foregroundColor(ZeroTheme.textMuted)
                             Text(store.selectedMaintenanceDuration.shortLabel)
                                 .font(.system(size: 10.5, weight: .bold, design: .monospaced))
-                                .foregroundColor(ZeroTheme.cyan)
+                                .foregroundColor(palette.primaryAccent)
                             Image(systemName: "arrow.triangle.2.circlepath")
                                 .font(.system(size: 9))
-                                .foregroundColor(ZeroTheme.cyan.opacity(0.85))
+                                .foregroundColor(palette.primaryAccent.opacity(0.85))
                         }
                         .padding(.horizontal, 9)
                         .padding(.vertical, 5.5)
@@ -487,7 +546,7 @@ struct ZeroPowerControlView: View {
                         .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
                         .overlay(
                             RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .strokeBorder(ZeroTheme.borderRow, lineWidth: 1)
+                                .strokeBorder(palette.primaryAccent.opacity(0.4), lineWidth: 1)
                         )
                     }
                     .buttonStyle(.plain)
@@ -508,7 +567,7 @@ struct ZeroPowerControlView: View {
     }
 
     // MARK: - 4. Chọn Mẫu Khung Thông Báo Bảo Trì VIP (3 Kiểu Khung HUD)
-    private var vipNoticeSection: some View {
+    private func vipNoticeSection(palette: ZeroHUDPalette) -> some View {
         let tpl = store.selectedNoticeTemplate
         let countdownText = store.powerPhase == .countdown
             ? ZeroClockFormat.mmss(store.graceRemainingSeconds)
@@ -540,14 +599,14 @@ struct ZeroPowerControlView: View {
                         Text("Preview")
                             .font(.system(size: 10, weight: .bold, design: .monospaced))
                     }
-                    .foregroundColor(ZeroTheme.cyan)
+                    .foregroundColor(palette.primaryAccent)
                     .padding(.horizontal, 8.5)
                     .padding(.vertical, 4.5)
-                    .background(ZeroTheme.badgeCyanBg)
+                    .background(palette.primaryAccent.opacity(0.14))
                     .clipShape(Capsule())
                     .overlay(
                         Capsule()
-                            .strokeBorder(ZeroTheme.borderCyan, lineWidth: 1)
+                            .strokeBorder(palette.primaryAccent.opacity(0.75), lineWidth: 1)
                     )
                 }
                 .buttonStyle(.plain)
@@ -583,7 +642,6 @@ struct ZeroPowerControlView: View {
                 }
             }
 
-            // Khung HUD hiển thị nội dung broadcast
             ZStack {
                 ZeroCinemaHUDGlassLayer(
                     accent: tpl.accentColor,
@@ -889,7 +947,7 @@ private struct ZeroEditNoticeSheet: View {
                         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                         .overlay(
                             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .strokeBorder(ZeroTheme.borderRow, lineWidth: 1)
+                                .strokeBorder(template.accentColor.opacity(0.45), lineWidth: 1)
                         )
                 }
 
@@ -907,7 +965,7 @@ private struct ZeroEditNoticeSheet: View {
                         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                         .overlay(
                             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .strokeBorder(ZeroTheme.borderRow, lineWidth: 1)
+                                .strokeBorder(template.accentColor.opacity(0.45), lineWidth: 1)
                         )
                 }
 
@@ -1023,7 +1081,8 @@ private struct ZeroClientMaintenancePreviewSheet: View {
                         VStack(spacing: 15) {
                             ZeroRadiationEmblemView(
                                 phase: tpl == .sevEmergency ? .lockdown : (tpl == .vipGold ? .countdown : .online),
-                                size: 76
+                                size: 76,
+                                onlineTheme: store.currentTheme
                             )
 
                             Text("ACCESS DENIED // \(tpl.badgeCode)")
@@ -1082,7 +1141,14 @@ private struct ZeroClientMaintenancePreviewSheet: View {
                     }
                     .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                     .overlay(
-                        ZeroDoubleNeonBezelOverlay(accent: accent, barAccent: accent, pulse: pulse)
+                        ZeroDoubleNeonBezelOverlay(
+                            accent: accent,
+                            barAccent: accent,
+                            pulse: pulse,
+                            cornerRadius: 16,
+                            bracketWidth: store.currentTheme.cornerBracketWidth,
+                            showPlasmaBars: true
+                        )
                     )
                     .shadow(color: accent.opacity(0.28 + 0.22 * pulse), radius: 14)
                     .padding(.horizontal, 18)
