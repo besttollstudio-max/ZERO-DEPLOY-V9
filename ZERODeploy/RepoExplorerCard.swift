@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct RepoExplorerCard: View {
     @ObservedObject var vm: DeployViewModel

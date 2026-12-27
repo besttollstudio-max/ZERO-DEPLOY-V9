@@ -1671,9 +1671,9 @@ final class DeployViewModel: ObservableObject {
         isLoadingContents = true
         let curRepoFull = repo.fullName
         let curPath = explorerPath
+        let targetBranch = effectiveExplorerBranch(for: repo)
 
         explorerTask = Task { [weak self] in
-            let targetBranch = self.effectiveExplorerBranch(for: repo)
             let res = await GitHubAPIClient.shared.listContents(
                 token: acc.token,
                 owner: repo.owner,
@@ -1856,6 +1856,7 @@ final class DeployViewModel: ObservableObject {
         guard let acc = activeAccount, let repo = explorerRepo, !item.isDirectory else { return }
         guard !isMutatingRepo else { return }
         isMutatingRepo = true
+        let targetBranch = effectiveExplorerBranch(for: repo)
         ZeroHaptics.medium()
 
         Task { [weak self] in
@@ -1867,14 +1868,14 @@ final class DeployViewModel: ObservableObject {
                 owner: repo.owner,
                 repo: repo.name,
                 path: item.path,
-                branch: repo.defaultBranch
+                branch: targetBranch
                ) {
                 backupRecord = DeletedGitHubFileRecord(
                     id: UUID().uuidString,
                     repoFullName: repo.fullName,
                     owner: repo.owner,
                     repoName: repo.name,
-                    branch: repo.defaultBranch,
+                    branch: targetBranch,
                     path: item.path,
                     fileName: item.name,
                     data: fileData,
@@ -1888,7 +1889,7 @@ final class DeployViewModel: ObservableObject {
                 repo: repo.name,
                 path: item.path,
                 sha: item.sha,
-                branch: repo.defaultBranch
+                branch: targetBranch
             )
             guard let self else { return }
             self.isMutatingRepo = false
