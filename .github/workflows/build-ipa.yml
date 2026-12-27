@@ -1,4 +1,4 @@
-name: Build ZERO DEPLOY IPA
+name: Build Unsigned iOS IPA
 
 on:
   push:
@@ -10,62 +10,55 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build-ios-ipa:
+  build-ipa:
     runs-on: macos-15
     timeout-minutes: 15
-
     steps:
-      - name: Checkout source
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install XcodeGen (Fast)
+      - name: Install XcodeGen
         env:
-          HOMEBREW_NO_AUTO_UPDATE: 1
-          HOMEBREW_NO_INSTALL_CLEANUP: 1
-        run: |
-          if ! command -v xcodegen >/dev/null 2>&1; then
-            brew install xcodegen
-          fi
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
 
       - name: Generate Xcode project
         run: xcodegen generate
 
-      - name: Build unsigned ZERO_DEPLOY.app (ARM64 · Fast Parallel)
+      - name: Build unsigned Release app (ARM64)
         run: |
           xcodebuild \
-            -project ZERO_DEPLOY.xcodeproj \
-            -scheme ZERO_DEPLOY \
+            -project ZEROAdmin.xcodeproj \
+            -scheme ZEROAdmin \
             -configuration Release \
             -sdk iphoneos \
             -arch arm64 \
-            -jobs "$(sysctl -n hw.ncpu)" \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             DEVELOPMENT_TEAM="" \
+            ENABLE_BITCODE=NO \
+            -jobs "$(sysctl -n hw.ncpu)" \
             SWIFT_COMPILATION_MODE=singlefile \
             SWIFT_OPTIMIZATION_LEVEL=-Onone \
             GCC_OPTIMIZATION_LEVEL=0 \
             DEBUG_INFORMATION_FORMAT=dwarf \
             build
 
-      - name: Package ZERO_DEPLOY.ipa (Fast)
+      - name: Package unsigned IPA
         run: |
-          APP_PATH="build/Build/Products/Release-iphoneos/ZERO_DEPLOY.app"
-          if [ ! -d "$APP_PATH" ]; then
-            echo "Build output not found at $APP_PATH"
-            exit 1
-          fi
-          rm -rf Payload ZERO_DEPLOY.ipa
+          APP_PATH="build/Build/Products/Release-iphoneos/ZEROAdmin.app"
+          test -d "$APP_PATH"
           mkdir -p Payload
-          cp -R "$APP_PATH" Payload/
-          zip -qry ZERO_DEPLOY.ipa Payload
-          ls -lh ZERO_DEPLOY.ipa
+          cp -R "$APP_PATH" Payload/ZEROAdmin.app
+          zip -qry ZEROAdmin.ipa Payload
+          ls -lh ZEROAdmin.ipa
 
-      - name: Upload ZERO_DEPLOY.ipa Artifact
+      - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ZERO_APEX_DEPLOY_IPA
-          path: ZERO_DEPLOY.ipa
-          retention-days: 30
+          name: ZEROAdmin-unsigned-ipa
+          path: ZEROAdmin.ipa
+          retention-days: 14

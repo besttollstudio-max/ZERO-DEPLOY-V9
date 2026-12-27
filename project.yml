@@ -1,4 +1,4 @@
-name: ZERO_DEPLOY
+name: ZEROAdmin
 options:
   bundleIdPrefix: com.zero
   deploymentTarget:
@@ -7,9 +7,11 @@ options:
 
 settings:
   base:
+    SWIFT_COMPILATION_MODE: singlefile
+    SWIFT_OPTIMIZATION_LEVEL: "-Onone"
+    GCC_OPTIMIZATION_LEVEL: "0"
+    DEBUG_INFORMATION_FORMAT: dwarf
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "1.7.4"
-    CURRENT_PROJECT_VERSION: "15"
     IPHONEOS_DEPLOYMENT_TARGET: "16.0"
     TARGETED_DEVICE_FAMILY: "1"
     CODE_SIGNING_ALLOWED: "NO"
@@ -17,48 +19,23 @@ settings:
     CODE_SIGN_IDENTITY: ""
     DEVELOPMENT_TEAM: ""
     ENABLE_BITCODE: "NO"
-    SWIFT_COMPILATION_MODE: singlefile
-    SWIFT_OPTIMIZATION_LEVEL: "-Onone"
-    GCC_OPTIMIZATION_LEVEL: "0"
-    DEBUG_INFORMATION_FORMAT: dwarf
+    MARKETING_VERSION: "1.1.2"
+    CURRENT_PROJECT_VERSION: "6"
 
 targets:
-  ZERO_DEPLOY:
+  ZEROAdmin:
     type: application
     platform: iOS
     deploymentTarget: "16.0"
     sources:
-      - path: ZERODeploy
+      - path: ZEROAdmin
         excludes:
-          - "Resources/Info.plist"
-    info:
-      path: ZERODeploy/Resources/Info.plist
-      properties:
-        CFBundleDisplayName: "ZERO DEPLOY"
-        CFBundleShortVersionString: "1.7.4"
-        CFBundleVersion: "15"
-        LSRequiresIPhoneOS: true
-        UIFileSharingEnabled: true
-        LSSupportsOpeningDocumentsInPlace: false
-        CFBundleDocumentTypes:
-          - CFBundleTypeName: "ZIP Archive"
-            LSHandlerRank: "Alternate"
-            LSItemContentTypes:
-              - "public.zip-archive"
-              - "com.pkware.zip-archive"
-              - "public.archive"
-        UIStatusBarStyle: UIStatusBarStyleLightContent
-        UIUserInterfaceStyle: Dark
-        UILaunchScreen: {}
-        UISupportedInterfaceOrientations:
-          - UIInterfaceOrientationPortrait
+          - Resources/Info.plist
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.zero.deploy
-        PRODUCT_NAME: ZERO_DEPLOY
-        GENERATE_INFOPLIST_FILE: "NO"
+        PRODUCT_BUNDLE_IDENTIFIER: com.zero.admin
+        PRODUCT_NAME: ZEROAdmin
+        INFOPLIST_FILE: ZEROAdmin/Resources/Info.plist
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        SWIFT_COMPILATION_MODE: singlefile
-        SWIFT_OPTIMIZATION_LEVEL: "-Onone"
-        GCC_OPTIMIZATION_LEVEL: "0"
-        DEBUG_INFORMATION_FORMAT: dwarf
+        GENERATE_INFOPLIST_FILE: "NO"
+        SUPPORTS_MACCATALYST: "NO"
