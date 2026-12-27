@@ -1,128 +1,58 @@
 import SwiftUI
 import UIKit
 
-enum ZeroHUDTheme: String, CaseIterable, Identifiable {
-    case tactical = "tactical"
-
-    var id: String { rawValue }
-
-    var label: String { "TACTICAL" }
-    var hubSubtitle: String { "TAC-OPS // CORE" }
-    var topMicroHeader: String { "OPERATIONS CONTROL CENTER · LEVEL-01 · SECURITY DIRECTIVE" }
-    var hubBannerTitle: String { "TACTICAL DIRECTIVE: EXECUTIVE OPERATIONS CONTROL" }
-    var footerBannerTitle: String { "TACTICAL COMMAND CORE v1.4.0 · ENCRYPTED COMBAT PROTOCOL" }
-    var cornerBracketWidth: CGFloat { 1.6 }
-    var cornerBracketLength: CGFloat { 11 }
-    var chamferSize: CGFloat { 10 }
-}
-
-struct ZeroHUDPalette {
-    let theme: ZeroHUDTheme
-    let phase: ZeroPowerPhase
-
-    var isHazardOverride: Bool {
-        phase.isHazardVisible
-    }
-
-    var primaryAccent: Color {
-        if phase == .lockdown { return ZeroTheme.red }
-        return ZeroTheme.hazardYellow
-    }
-
-    var secondaryAccent: Color {
-        if phase == .lockdown { return ZeroTheme.neonRed }
-        return ZeroTheme.red
-    }
-
-    var tertiaryAccent: Color {
-        ZeroTheme.amber
-    }
-
-    var cardBorder: Color {
-        if phase == .lockdown { return ZeroTheme.red }
-        return ZeroTheme.goldBorder
-    }
-
-    var activeBorder: Color {
-        phase == .lockdown ? ZeroTheme.red : ZeroTheme.hazardYellow
-    }
-
-    var bracketColor: Color {
-        phase == .lockdown ? ZeroTheme.red : ZeroTheme.hazardYellow
-    }
-
-    var secondaryBracketColor: Color {
-        ZeroTheme.red
-    }
-
-    var badgeBg: Color {
-        phase == .lockdown ? ZeroTheme.badgeRedBg : ZeroTheme.badgeAmberBg
-    }
-
-    var cardTintBackground: Color {
-        if phase == .lockdown { return ZeroTheme.bgCrimsonDeep }
-        if phase == .countdown { return ZeroTheme.bgOliveDeep }
-        return ZeroTheme.bgInner
-    }
-
-    static func resolve(theme: ZeroHUDTheme, phase: ZeroPowerPhase) -> ZeroHUDPalette {
-        ZeroHUDPalette(theme: theme, phase: phase)
-    }
-}
-
+/// Bảng màu Dark Mode tối giản đồng bộ ZERO ADMIN · CONTROL CORE (Cinematic HUD Edition)
 enum ZeroTheme {
-    // Deep matte obsidian & military armor fills
-    static let bgOuter        = Color(red: 9/255, green: 10/255, blue: 13/255)    // #090A0D
-    static let bgInner        = Color(red: 16/255, green: 16/255, blue: 18/255)   // #101012
-    static let bgArmorDeep    = Color(red: 12/255, green: 12/255, blue: 14/255)   // #0C0C0E
-    static let bgCrimsonDeep  = Color(red: 28/255, green: 10/255, blue: 12/255)   // #1C0A0C
-    static let bgCrimsonCard  = Color(red: 36/255, green: 11/255, blue: 14/255)   // #240B0E
-    static let bgOliveDeep    = Color(red: 23/255, green: 20/255, blue: 13/255)   // #17140D
-    static let bgRustDeep     = Color(red: 30/255, green: 15/255, blue: 11/255)   // #1E0F0B
-    static let bgRow          = Color(red: 22/255, green: 22/255, blue: 26/255)   // #16161A
-    static let bgInput        = Color(red: 26/255, green: 26/255, blue: 32/255)   // #1A1A20
-    static let bgAvatar       = Color(red: 34/255, green: 30/255, blue: 26/255)   // #221E1A
+    // Nền & Thẻ
+    static let bgOuter       = Color(red: 12/255, green: 14/255, blue: 18/255)   // #0C0E12
+    static let bgInner       = Color(red: 18/255, green: 21/255, blue: 28/255)   // #12151C
+    static let bgRow         = Color(red: 23/255, green: 27/255, blue: 36/255)   // #171B24
+    static let bgInput       = Color(red: 26/255, green: 30/255, blue: 40/255)   // #1A1E28
+    static let bgAvatar      = Color(red: 36/255, green: 42/255, blue: 56/255)   // #242A38
 
-    // Badges
-    static let badgeRedBg     = Color(red: 48/255, green: 14/255, blue: 18/255)   // #300E12
-    static let badgeGreenBg   = Color(red: 14/255, green: 44/255, blue: 30/255)   // #0E2C1E
-    static let badgeCyanBg    = Color(red: 14/255, green: 40/255, blue: 52/255)   // #0E2834
-    static let badgeAmberBg   = Color(red: 48/255, green: 34/255, blue: 10/255)   // #30220A
-    static let badgePurpleBg  = Color(red: 42/255, green: 16/255, blue: 58/255)   // #2A103A
+    // Nền Badge
+    static let badgeRedBg    = Color(red: 46/255, green: 16/255, blue: 22/255)   // #2E1016
+    static let badgeGreenBg  = Color(red: 14/255, green: 44/255, blue: 32/255)   // #0E2C20
+    static let badgeCyanBg   = Color(red: 16/255, green: 42/255, blue: 54/255)   // #102A36
+    static let badgeAmberBg  = Color(red: 48/255, green: 36/255, blue: 14/255)   // #30240E
 
-    // Tactical Armor Borders
-    static let goldBorder     = Color(red: 196/255, green: 154/255, blue: 38/255) // #C49A26
-    static let goldDimBorder  = Color(red: 138/255, green: 108/255, blue: 30/255) // #8A6C1E
-    static let rustBorder     = Color(red: 184/255, green: 74/255, blue: 42/255)  // #B84A2A
-    static let crimsonBorder  = Color(red: 196/255, green: 48/255, blue: 52/255)  // #C43034
-    static let borderOuter    = Color(red: 52/255, green: 48/255, blue: 42/255)
-    static let borderCard     = Color(red: 64/255, green: 56/255, blue: 42/255)
-    static let borderRow      = Color(red: 52/255, green: 48/255, blue: 44/255)
-    static let borderActive   = Color(red: 196/255, green: 154/255, blue: 38/255)
-    static let borderRed      = Color(red: 210/255, green: 52/255, blue: 60/255)
-    static let borderGreen    = Color(red: 52/255, green: 182/255, blue: 120/255)
-    static let borderCyan     = Color(red: 56/255, green: 168/255, blue: 206/255)
-    static let borderAmber    = Color(red: 212/255, green: 154/255, blue: 34/255)
-    static let borderPurple   = Color(red: 168/255, green: 62/255, blue: 224/255)
-    static let hairline       = Color(red: 46/255, green: 40/255, blue: 34/255)
+    // Viền & Đường kẻ
+    static let borderOuter   = Color(red: 46/255, green: 52/255, blue: 66/255)   // #2E3442
+    static let borderCard    = Color(red: 50/255, green: 56/255, blue: 70/255)   // #323846
+    static let borderRow     = Color(red: 44/255, green: 50/255, blue: 64/255)   // #2C3240
+    static let borderActive  = Color(red: 62/255, green: 72/255, blue: 92/255)   // #3E485C
+    static let borderRed     = Color(red: 168/255, green: 46/255, blue: 58/255)  // #A82E3A
+    static let borderGreen   = Color(red: 48/255, green: 158/255, blue: 108/255) // #309E6C
+    static let borderCyan    = Color(red: 52/255, green: 146/255, blue: 184/255) // #3492B8
+    static let borderAmber   = Color(red: 168/255, green: 124/255, blue: 36/255) // #A87C24
+    static let hairline      = Color(red: 36/255, green: 41/255, blue: 54/255)   // #242936
 
-    // Typography
-    static let textMuted      = Color(red: 146/255, green: 136/255, blue: 120/255)
-    static let textSecondary  = Color(red: 192/255, green: 182/255, blue: 164/255)
-    static let textPrimary    = Color(red: 234/255, green: 230/255, blue: 222/255)
-    static let textWhite      = Color(red: 252/255, green: 251/255, blue: 248/255)
+    // Chữ & Nhấn màu Neon sắc
+    static let textMuted     = Color(red: 118/255, green: 128/255, blue: 148/255) // #768094
+    static let textSecondary = Color(red: 162/255, green: 172/255, blue: 192/255) // #A2ACC0
+    static let textPrimary   = Color(red: 222/255, green: 229/255, blue: 242/255) // #DEE5F2
+    static let textWhite     = Color(red: 250/255, green: 252/255, blue: 255/255) // #FAFCFF
 
-    // Accents
-    static let green          = Color(red: 52/255, green: 242/255, blue: 152/255)  // #34F298
-    static let neonGreen      = Color(red: 112/255, green: 255/255, blue: 188/255)
-    static let cyan           = Color(red: 86/255, green: 214/255, blue: 248/255)  // #56D6F8
-    static let amber          = Color(red: 255/255, green: 184/255, blue: 38/255)  // #FFB826
-    static let hazardYellow   = Color(red: 250/255, green: 204/255, blue: 21/255)  // #FACC15
-    static let emberOrange    = Color(red: 244/255, green: 108/255, blue: 42/255)  // #F46C2A
-    static let slate          = Color(red: 154/255, green: 162/255, blue: 176/255)
-    static let red            = Color(red: 255/255, green: 58/255, blue: 62/255)   // #FF3A3E
-    static let neonRed        = Color(red: 255/255, green: 112/255, blue: 114/255) // #FF7072
-    static let quantumLilac   = Color(red: 214/255, green: 128/255, blue: 255/255)
+    static let green         = Color(red: 52/255, green: 242/255, blue: 152/255)  // #34F298
+    static let neonGreen     = Color(red: 108/255, green: 255/255, blue: 186/255) // #6CFFBA
+    static let cyan          = Color(red: 86/255, green: 214/255, blue: 248/255)  // #56D6F8
+    static let amber         = Color(red: 255/255, green: 198/255, blue: 56/255)  // #FFC638
+    static let hazardYellow  = Color(red: 250/255, green: 204/255, blue: 21/255)  // #FACC15
+    static let slate         = Color(red: 138/255, green: 148/255, blue: 168/255) // #8A94A8
+    static let red           = Color(red: 255/255, green: 68/255, blue: 82/255)   // #FF4452
+    static let neonRed       = Color(red: 255/255, green: 120/255, blue: 130/255) // #FF7882
+
+    // Logo LED ZERO
+    static let logoBaseRGB: (r: Double, g: Double, b: Double) = (112.0 / 255.0, 120.0 / 255.0, 138.0 / 255.0)
+    static let logoPeakRGB: (r: Double, g: Double, b: Double) = (250.0 / 255.0, 252.0 / 255.0, 255.0 / 255.0)
+
+    // Logo LED chế độ ĐẾM NGƯỢC (vàng cam cháy)
+    static let logoWarnDimRGB: (r: Double, g: Double, b: Double)  = (138.0 / 255.0, 88.0 / 255.0, 18.0 / 255.0)
+    static let logoWarnPeakRGB: (r: Double, g: Double, b: Double) = (255.0 / 255.0, 218.0 / 255.0, 72.0 / 255.0)
+
+    // Logo LED chế độ BLACKOUT SEV-1 (đỏ rực báo động — luôn sáng rõ không bị xỉn)
+    static let logoRedDimRGB: (r: Double, g: Double, b: Double)   = (145.0 / 255.0, 26.0 / 255.0, 36.0 / 255.0)
+    static let logoRedPeakRGB: (r: Double, g: Double, b: Double)  = (255.0 / 255.0, 82.0 / 255.0, 96.0 / 255.0)
 }
 
 enum ZeroHaptics {
@@ -130,22 +60,27 @@ enum ZeroHaptics {
         let gen = UIImpactFeedbackGenerator(style: .soft)
         gen.impactOccurred()
     }
+
     static func light() {
         let gen = UIImpactFeedbackGenerator(style: .light)
         gen.impactOccurred()
     }
+
     static func heavy() {
         let gen = UIImpactFeedbackGenerator(style: .heavy)
         gen.impactOccurred()
     }
+
     static func success() {
         let gen = UINotificationFeedbackGenerator()
         gen.notificationOccurred(.success)
     }
+
     static func warning() {
         let gen = UINotificationFeedbackGenerator()
         gen.notificationOccurred(.warning)
     }
+
     static func error() {
         let gen = UINotificationFeedbackGenerator()
         gen.notificationOccurred(.error)

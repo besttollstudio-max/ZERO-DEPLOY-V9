@@ -5,21 +5,13 @@ struct ZeroServerDetailView: View {
     @State private var showClearConfirm: Bool = false
 
     var body: some View {
-        let cut: CGFloat = 10
-
         VStack(spacing: 0) {
-            ZeroArmorHeaderBar(
-                icon: "server.rack",
-                title: "[05] CHI TIẾT SERVER & KEYCHAIN VAULT",
-                accent: ZeroTheme.hazardYellow,
-                headerBg: Color(red: 52/255, green: 26/255, blue: 14/255),
-                rightBadge: store.appVersion,
-                showHazardTicks: true,
-                hazardColor: ZeroTheme.goldBorder,
-                barHeight: 24
-            )
+            HStack(spacing: 14) {
+                Text("CHI TIẾT SERVER")
+                    .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
+                    .tracking(0.8)
+                    .foregroundColor(ZeroTheme.textMuted)
 
-            HStack(spacing: 10) {
                 Spacer()
 
                 Button {
@@ -29,59 +21,69 @@ struct ZeroServerDetailView: View {
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: store.isDeleteLocked ? "key" : "key.fill")
-                            .font(.system(size: 11, weight: .bold))
+                            .font(.system(size: 11, weight: .medium))
                         Text(store.isDeleteLocked ? "Khóa" : "Mở khóa")
-                            .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                            .font(.system(size: 11.5, weight: .medium, design: .monospaced))
                     }
-                    .foregroundColor(store.isDeleteLocked ? ZeroTheme.textMuted : ZeroTheme.hazardYellow)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 5)
-                    .background(ZeroTheme.bgRow)
-                    .clipShape(ZeroChamferedShape(cut: 4))
-                    .overlay(
-                        ZeroChamferedShape(cut: 4)
-                            .stroke((store.isDeleteLocked ? ZeroTheme.borderRow : ZeroTheme.hazardYellow).opacity(0.85), lineWidth: 0.9)
-                    )
+                    .foregroundColor(store.isDeleteLocked ? ZeroTheme.textMuted : ZeroTheme.amber)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
 
                 Button {
                     ZeroHaptics.light()
-                    withAnimation(.easeInOut(duration: 0.22)) {
+                    withAnimation(.spring(response: 0.36, dampingFraction: 0.84)) {
                         store.isDetailExpanded = false
                     }
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: "chevron.up")
-                            .font(.system(size: 10, weight: .bold))
+                            .font(.system(size: 10, weight: .semibold))
                         Text("Gọn")
-                            .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                            .font(.system(size: 11.5, weight: .medium, design: .monospaced))
                     }
-                    .foregroundColor(ZeroTheme.hazardYellow)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 5)
-                    .background(ZeroTheme.bgRow)
-                    .clipShape(ZeroChamferedShape(cut: 4))
-                    .overlay(
-                        ZeroChamferedShape(cut: 4)
-                            .stroke(ZeroTheme.goldBorder, lineWidth: 0.9)
-                    )
+                    .foregroundColor(ZeroTheme.textMuted)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 9)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
 
-            VStack(spacing: 8) {
-                detailRow(label: "MÁY CHỦ", value: store.displayServerHost, isMuted: !store.isConfigured, accent: ZeroTheme.hazardYellow)
-                detailRow(label: "CƠ SỞ DỮ LIỆU", value: store.databaseName ?? "—", isMuted: store.databaseName == nil, accent: ZeroTheme.hazardYellow)
-                detailRow(label: "UPTIME", value: store.uptimeText ?? "—", isMuted: store.uptimeText == nil, accent: ZeroTheme.hazardYellow)
-                detailRow(label: "CORE STATUS", value: store.powerPhase.menuTitle, isMuted: false, accent: store.statusColor)
-                detailRow(label: "PHIÊN BẢN", value: "TACTICAL CORE · \(store.appVersion)", isMuted: false, accent: ZeroTheme.amber)
-                detailRow(label: "MÃ THIẾT BỊ", value: store.deviceID, isMuted: false, accent: ZeroTheme.textPrimary)
+            Rectangle()
+                .fill(ZeroTheme.hairline)
+                .frame(height: 1)
+
+            VStack(spacing: 11) {
+                detailRow(
+                    label: "Máy chủ",
+                    value: store.displayServerHost,
+                    isMuted: !store.isConfigured
+                )
+                detailRow(
+                    label: "Cơ sở dữ liệu",
+                    value: store.databaseName ?? "—",
+                    isMuted: store.databaseName == nil
+                )
+                detailRow(
+                    label: "Uptime",
+                    value: store.uptimeText ?? "—",
+                    isMuted: store.uptimeText == nil
+                )
+                detailRow(
+                    label: "Core Status",
+                    value: store.powerPhase.menuTitle,
+                    isMuted: false
+                )
+                detailRow(
+                    label: "Mã thiết bị",
+                    value: store.deviceID,
+                    isMuted: false
+                )
             }
-            .padding(.horizontal, 12)
-            .padding(.bottom, 14)
+            .padding(.horizontal, 14)
+            .padding(.top, 14)
+            .padding(.bottom, 16)
 
             Button {
                 if store.isDeleteLocked {
@@ -94,44 +96,34 @@ struct ZeroServerDetailView: View {
             } label: {
                 HStack(spacing: 7) {
                     Image(systemName: "rectangle.portrait.and.arrow.right")
-                        .font(.system(size: 12, weight: .bold))
-                    Text("ĐĂNG XUẤT & XÓA KHÓA KEYCHAIN")
-                        .font(.system(size: 11, weight: .heavy, design: .monospaced))
+                        .font(.system(size: 12, weight: .medium))
+                    Text("Đăng xuất & Xóa khóa Keychain")
+                        .font(.system(size: 12, weight: .medium, design: .monospaced))
                 }
-                .foregroundColor(store.isDeleteLocked ? ZeroTheme.red.opacity(0.75) : ZeroTheme.neonRed)
+                .foregroundColor(store.isDeleteLocked ? ZeroTheme.red.opacity(0.75) : ZeroTheme.red)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 11)
                 .background(ZeroTheme.badgeRedBg.opacity(store.isDeleteLocked ? 0.72 : 1.0))
-                .clipShape(ZeroChamferedShape(cut: 6))
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .overlay(
-                    ZeroChamferedShape(cut: 6)
-                        .stroke(ZeroTheme.red.opacity(store.isDeleteLocked ? 0.55 : 0.95), lineWidth: 1.15)
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(
+                            ZeroTheme.borderRed.opacity(store.isDeleteLocked ? 0.65 : 0.95),
+                            lineWidth: 1
+                        )
                 )
             }
             .buttonStyle(.plain)
-            .padding(.horizontal, 12)
+            .padding(.horizontal, 14)
 
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(
-            LinearGradient(
-                colors: [ZeroTheme.bgRustDeep, ZeroTheme.bgArmorDeep],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-        )
-        .clipShape(ZeroChamferedShape(cut: cut))
+        .background(ZeroTheme.bgInner)
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay(
-            ZeroArmorRimOverlay(
-                primary: ZeroTheme.goldBorder,
-                secondary: ZeroTheme.rustBorder,
-                cut: cut,
-                lineWidth: 1.4,
-                showInnerBevel: true,
-                showSidePillars: false,
-                showNotchBars: true
-            )
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(ZeroTheme.borderCard, lineWidth: 1)
         )
         .alert("Xóa toàn bộ khóa Keychain?", isPresented: $showClearConfirm) {
             Button("Hủy", role: .cancel) {}
@@ -143,28 +135,20 @@ struct ZeroServerDetailView: View {
         }
     }
 
-    private func detailRow(label: String, value: String, isMuted: Bool, accent: Color) -> some View {
+    private func detailRow(label: String, value: String, isMuted: Bool) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Text(label)
-                .font(.system(size: 9.8, weight: .bold, design: .monospaced))
+                .font(.system(size: 12, weight: .regular, design: .monospaced))
                 .foregroundColor(ZeroTheme.textMuted)
                 .lineLimit(1)
 
             Spacer(minLength: 8)
 
             Text(value)
-                .font(.system(size: 10.8, weight: .bold, design: .monospaced))
-                .foregroundColor(isMuted ? ZeroTheme.textMuted : accent)
+                .font(.system(size: 12, weight: .medium, design: .monospaced))
+                .foregroundColor(isMuted ? ZeroTheme.textMuted : ZeroTheme.textPrimary)
                 .lineLimit(1)
                 .truncationMode(.middle)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 7.5)
-        .background(Color.black.opacity(0.45))
-        .clipShape(ZeroChamferedShape(cut: 4))
-        .overlay(
-            ZeroChamferedShape(cut: 4)
-                .stroke(accent.opacity(isMuted ? 0.20 : 0.42), lineWidth: 0.8)
-        )
     }
 }

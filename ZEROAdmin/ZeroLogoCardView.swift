@@ -1,9 +1,11 @@
 import SwiftUI
 
-/// Card 1: Buồng Logo LED ZERO + Radar Vàng xoay (khớp chính xác bố cục mẫu Tactical)
-/// Dùng `.background(...)` thay vì `ZStack` giãn nở -> chiều cao gọn chặt (~126pt), không thừa khoảng đen, 0% lag!
+/// Card 1: Logo LED ma trận chấm tròn ZERO (35×7)
+/// - CORE ONLINE: ánh sáng trắng bạc quét mượt trái -> phải.
+/// - KILLSWITCH ARMED: ánh sáng vàng cam cảnh báo quét nhanh.
+/// - SEV-1 BLACKOUT: đèn LED chuyển đỏ rực nháy báo động + quét tia đỏ neon (BLACKOUT PROTOCOL).
 struct ZeroLogoCardView: View {
-    @ObservedObject var store: ZeroAdminStore
+    let powerPhase: ZeroPowerPhase
 
     private static let rawRows: [String] = [
         "#######..#######..######....######.",
@@ -20,7 +22,7 @@ struct ZeroLogoCardView: View {
 
     private static let activeDots: [(col: Int, row: Int)] = {
         var dots: [(Int, Int)] = []
-        dots.reserveCapacity(145)
+        dots.reserveCapacity(140)
         for (r, line) in rawRows.enumerated() {
             for (c, ch) in line.enumerated() where ch == "#" {
                 dots.append((c, r))
@@ -29,222 +31,247 @@ struct ZeroLogoCardView: View {
         return dots
     }()
 
-    @State private var sheenOffset: CGFloat = -1.2
-    @State private var blackoutBlink: Bool = false
+    @State private var sweepEpoch: TimeInterval = Date.timeIntervalSinceReferenceDate
 
     var body: some View {
-        let phase = store.powerPhase
-        let isLockdown = (phase == .lockdown)
-        let rimColor: Color = isLockdown ? ZeroTheme.red : ZeroTheme.hazardYellow
-        let cut: CGFloat = 10
+        TimelineView(.animation(minimumInterval: 1.0 / 45.0)) { timeline in
+            let elapsed = max(0.0, timeline.date.timeIntervalSinceReferenceDate - sweepEpoch)
+            let alarmPulse = 0.5 + 0.5 * sin(timeline.date.timeIntervalSinceReferenceDate * 5.6)
 
-        VStack(spacing: 4) {
-            // Dòng 1: OPERATIONS CONTROL CENTER · LEVEL-01 · SECURITY DIRECTIVE
-            HStack {
-                Text(isLockdown
-                    ? "SEV-1 BLACKOUT PROTOCOL · ALL CLIENT TERMINALS SEALED"
-                    : "OPERATIONS CONTROL CENTER · LEVEL-01 · SECURITY DIRECTIVE")
-                    .font(.system(size: 7.8, weight: .bold, design: .monospaced))
-                    .tracking(0.45)
-                    .foregroundColor(isLockdown ? ZeroTheme.neonRed : ZeroTheme.hazardYellow.opacity(0.92))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.68)
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 12)
-            .padding(.top, 8)
-
-            // Dòng 2: Logo LED ZERO (trái, khung ngàm góc) + Radar Vàng xoay (phải, khung ngàm góc)
-            HStack(spacing: 8) {
-                // Trái: Khung ngàm góc + < ZERO >
-                ZStack {
-                    ZeroHUDCornerBrackets(
-                        color: rimColor.opacity(0.85),
-                        length: 8,
-                        lineWidth: 1.25,
-                        inset: 1
-                    )
-
-                    HStack(spacing: 3) {
-                        Text("<")
-                            .font(.system(size: 13, weight: .bold, design: .monospaced))
-                            .foregroundColor(rimColor.opacity(0.9))
-
-                        // LED ZERO vẽ tĩnh 1 lần + vệt sáng quét GPU (0% CPU!)
-                        Canvas(opaque: false, rendersAsynchronously: false) { context, size in
-                            drawStaticLEDLogo(in: &context, size: size, phase: phase)
-                        }
-                        .opacity(isLockdown ? (blackoutBlink ? 1.0 : 0.42) : 1.0)
-                        .overlay(
-                            GeometryReader { g in
-                                LinearGradient(
-                                    colors: [
-                                        Color.clear,
-                                        (isLockdown ? ZeroTheme.neonRed : Color.white).opacity(0.32),
-                                        Color.clear
-                                    ],
-                                    startPoint: .leading,
-                                    endPoint: .trailing
-                                )
-                                .frame(width: g.size.width * 0.28)
-                                .offset(x: sheenOffset * g.size.width)
-                            }
-                            .clipped()
-                            .allowsHitTesting(false)
-                        )
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-                        Text(">")
-                            .font(.system(size: 13, weight: .bold, design: .monospaced))
-                            .foregroundColor(rimColor.opacity(0.9))
-                    }
-                    .padding(.horizontal, 5)
-                    .padding(.vertical, 6)
+            VStack(spacing: 0) {
+                Canvas(opaque: false, rendersAsynchronously: true) { context, size in
+                    drawLEDLogo(in: &context, size: size, elapsed: elapsed)
                 }
                 .frame(maxWidth: .infinity)
-                .frame(height: 68)
-                .contentShape(Rectangle())
-                .onTapGesture {
-                    ZeroHaptics.soft()
-                    sheenOffset = -0.35
-                    withAnimation(.easeInOut(duration: 1.2)) {
-                        sheenOffset = 1.25
-                    }
-                }
+                .aspectRatio(CGFloat(Self.colsCount) / CGFloat(Self.rowsCount), contentMode: .fit)
+                .padding(.horizontal, 22)
+                .padding(.top, 14)
+                .padding(.bottom, 12)
 
-                // Phải: Khung ngàm góc + Radar xoay 76pt
-                ZStack {
-                    ZeroHUDCornerBrackets(
-                        color: rimColor.opacity(0.50),
-                        length: 7,
-                        lineWidth: 1.0,
-                        inset: 0
-                    )
-                    ZeroBigRadarBayView(
-                        accent: isLockdown ? ZeroTheme.red : ZeroTheme.hazardYellow,
-                        secondary: ZeroTheme.red,
-                        size: 74
-                    )
-                }
-                .frame(width: 82, height: 80)
-            }
-            .padding(.horizontal, 10)
+                Rectangle()
+                    .fill(dividerColor(pulse: alarmPulse))
+                    .frame(height: 1)
+                    .padding(.horizontal, 14)
 
-            // Dòng 3: SEV-1 COMBAT READY     SYS: v1.4.0     TAC-OPS // CORE
-            HStack {
-                Text(isLockdown ? "BLACKOUT PROTOCOL" : (phase == .countdown ? "KILLSWITCH ARMED" : "SEV-1 COMBAT READY"))
-                    .foregroundColor(isLockdown ? ZeroTheme.neonRed : ZeroTheme.hazardYellow.opacity(0.92))
-                Spacer()
-                Text("SYS: \(store.appVersion)")
-                    .foregroundColor(ZeroTheme.hazardYellow.opacity(0.95))
-                Spacer()
-                Text("TAC-OPS // CORE")
-                    .foregroundColor(ZeroTheme.hazardYellow.opacity(0.92))
+                HStack(spacing: 6) {
+                    Text("ZERO")
+                        .font(.system(size: 11, weight: .bold, design: .monospaced))
+                        .foregroundColor(ZeroTheme.textWhite)
+                    Text("ADMIN")
+                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                        .foregroundColor(adminWordColor)
+                    Text("·")
+                        .font(.system(size: 11, weight: .regular, design: .monospaced))
+                        .foregroundColor(ZeroTheme.textMuted)
+                    Text(subtitleText)
+                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                        .tracking(0.8)
+                        .foregroundColor(subtitleColor(pulse: alarmPulse))
+                }
+                .padding(.vertical, 9)
             }
-            .font(.system(size: 7.9, weight: .bold, design: .monospaced))
-            .tracking(0.35)
-            .lineLimit(1)
-            .minimumScaleFactor(0.75)
-            .padding(.horizontal, 12)
-            .padding(.bottom, 7)
-        }
-        .background(
-            RadialGradient(
-                colors: isLockdown
-                    ? [Color(red: 56/255, green: 12/255, blue: 16/255), ZeroTheme.bgArmorDeep]
-                    : [Color(red: 36/255, green: 26/255, blue: 10/255), ZeroTheme.bgArmorDeep],
-                center: UnitPoint(x: 0.36, y: 0.50),
-                startRadius: 8,
-                endRadius: 210
+            .background(cardBackground)
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(cardBorderColor(pulse: alarmPulse), lineWidth: powerPhase == .online ? 1 : 1.35)
             )
-        )
-        .clipShape(ZeroChamferedShape(cut: cut))
-        .overlay(
-            ZeroArmorRimOverlay(
-                primary: rimColor,
-                secondary: isLockdown ? ZeroTheme.neonRed : ZeroTheme.goldBorder,
-                cut: cut,
-                lineWidth: 1.5,
-                showInnerBevel: true,
-                showSidePillars: false,
-                showNotchBars: true
+            .shadow(
+                color: powerPhase == .lockdown
+                    ? ZeroTheme.red.opacity(0.28 + 0.24 * alarmPulse)
+                    : (powerPhase == .countdown ? ZeroTheme.amber.opacity(0.22) : .clear),
+                radius: 12
             )
-        )
-        .onAppear {
-            withAnimation(.linear(duration: 3.4).repeatForever(autoreverses: false)) {
-                sheenOffset = 1.35
-            }
-            withAnimation(.easeInOut(duration: 0.65).repeatForever(autoreverses: true)) {
-                blackoutBlink = true
+            .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .onTapGesture {
+                ZeroHaptics.soft()
+                sweepEpoch = Date.timeIntervalSinceReferenceDate
             }
         }
     }
 
-    private func drawStaticLEDLogo(in context: inout GraphicsContext, size: CGSize, phase: ZeroPowerPhase) {
+    private var adminWordColor: Color {
+        switch powerPhase {
+        case .online:    return ZeroTheme.cyan
+        case .countdown: return ZeroTheme.amber
+        case .lockdown:  return ZeroTheme.red
+        }
+    }
+
+    private var subtitleText: String {
+        switch powerPhase {
+        case .online:    return "CONTROL CORE"
+        case .countdown: return "KILLSWITCH ARMED"
+        case .lockdown:  return "BLACKOUT PROTOCOL"
+        }
+    }
+
+    private var cardBackground: some View {
+        Group {
+            switch powerPhase {
+            case .online:
+                ZeroTheme.bgInner
+            case .countdown:
+                RadialGradient(
+                    gradient: Gradient(colors: [
+                        Color(red: 44/255, green: 30/255, blue: 14/255),
+                        Color(red: 18/255, green: 16/255, blue: 18/255)
+                    ]),
+                    center: .center,
+                    startRadius: 10,
+                    endRadius: 210
+                )
+            case .lockdown:
+                RadialGradient(
+                    gradient: Gradient(colors: [
+                        Color(red: 52/255, green: 14/255, blue: 20/255),
+                        Color(red: 20/255, green: 12/255, blue: 16/255)
+                    ]),
+                    center: .center,
+                    startRadius: 10,
+                    endRadius: 210
+                )
+            }
+        }
+    }
+
+    private func subtitleColor(pulse: Double) -> Color {
+        switch powerPhase {
+        case .online:    return ZeroTheme.textMuted
+        case .countdown: return ZeroTheme.amber.opacity(0.75 + 0.25 * pulse)
+        case .lockdown:  return ZeroTheme.neonRed.opacity(0.75 + 0.25 * pulse)
+        }
+    }
+
+    private func dividerColor(pulse: Double) -> Color {
+        switch powerPhase {
+        case .online:    return ZeroTheme.hairline
+        case .countdown: return ZeroTheme.borderAmber.opacity(0.55 + 0.30 * pulse)
+        case .lockdown:  return ZeroTheme.borderRed.opacity(0.60 + 0.35 * pulse)
+        }
+    }
+
+    private func cardBorderColor(pulse: Double) -> Color {
+        switch powerPhase {
+        case .online:    return ZeroTheme.borderCard
+        case .countdown: return ZeroTheme.amber.opacity(0.55 + 0.40 * pulse)
+        case .lockdown:  return ZeroTheme.red.opacity(0.58 + 0.42 * pulse)
+        }
+    }
+
+    private func drawLEDLogo(in context: inout GraphicsContext, size: CGSize, elapsed: TimeInterval) {
         let cols = Double(Self.colsCount)
         let rows = Double(Self.rowsCount)
-        let w = Double(size.width)
-        let h = Double(size.height)
-        guard w > 8, h > 8 else { return }
+        guard size.width > 8, size.height > 8 else { return }
 
-        let cell = min(w / cols, h / rows)
+        let cell = min(size.width / cols, size.height / rows)
         let totalW = cell * cols
         let totalH = cell * rows
-        let originX = (w - totalW) * 0.5
-        let originY = (h - totalH) * 0.5
-        let dotD = max(2.6, cell * 0.78)
-        let half = dotD * 0.5
+        let originX = (size.width - totalW) * 0.5
+        let originY = (size.height - totalH) * 0.5
+        let dotDiameter = max(2.2, cell * 0.67)
+        let halfDot = dotDiameter * 0.5
 
-        let coreCol: Color = (phase == .lockdown)
-            ? ZeroTheme.red
-            : Color(red: 255/255, green: 196/255, blue: 32/255)
-        let haloCol: Color = (phase == .lockdown)
-            ? ZeroTheme.neonRed
-            : ZeroTheme.amber
+        if powerPhase == .lockdown {
+            // Chế độ BLACKOUT SEV-1: đèn đỏ rực nháy báo động kết hợp vệt sáng hồng-đỏ quét ngang
+            let blinkCycle: Double = 1.15
+            let p = elapsed.truncatingRemainder(dividingBy: blinkCycle) / blinkCycle
+            let pulseLvl: Double
+            if p < 0.16 {
+                pulseLvl = 0.38 + (p / 0.16) * 0.62
+            } else if p < 0.58 {
+                pulseLvl = 1.0
+            } else if p < 0.80 {
+                pulseLvl = max(0.38, 1.0 - (p - 0.58) / 0.22 * 0.62)
+            } else {
+                pulseLvl = 0.38
+            }
+
+            let sweepProg = (elapsed * 0.85).truncatingRemainder(dividingBy: 1.0)
+            let beamX = -4.0 + sweepProg * (cols + 8.0)
+
+            let dim = ZeroTheme.logoRedDimRGB
+            let peak = ZeroTheme.logoRedPeakRGB
+
+            for dot in Self.activeDots {
+                let cx = originX + (Double(dot.col) + 0.5) * cell
+                let cy = originY + (Double(dot.row) + 0.5) * cell
+
+                let dBeam = (Double(dot.col) - beamX) / 4.2
+                let beamBoost = exp(-(dBeam * dBeam)) * 0.45
+                let lvl = min(1.0, pulseLvl * 0.88 + beamBoost)
+
+                let r = min(1.0, dim.r + (peak.r - dim.r) * lvl)
+                let g = min(1.0, dim.g + (peak.g - dim.g) * lvl + beamBoost * 0.22)
+                let b = min(1.0, dim.b + (peak.b - dim.b) * lvl + beamBoost * 0.22)
+
+                let glowD = dotDiameter * (1.25 + 0.90 * lvl)
+                let glowRect = CGRect(x: cx - glowD * 0.5, y: cy - glowD * 0.5, width: glowD, height: glowD)
+                context.fill(
+                    Path(ellipseIn: glowRect),
+                    with: .color(ZeroTheme.red.opacity(0.32 * lvl))
+                )
+
+                let rect = CGRect(x: cx - halfDot, y: cy - halfDot, width: dotDiameter, height: dotDiameter)
+                context.fill(
+                    Path(ellipseIn: rect),
+                    with: .color(Color(red: r, green: g, blue: b))
+                )
+            }
+            return
+        }
+
+        let isWarn = (powerPhase == .countdown)
+        let cycle: Double = isWarn ? 1.65 : 4.0
+        let sweepDur: Double = isWarn ? 1.15 : 1.7
+        let phase = elapsed.truncatingRemainder(dividingBy: cycle)
+        let isSweeping = phase < sweepDur
+        let prog = isSweeping ? (phase / sweepDur) : 0.0
+        let env = isSweeping ? min(1.0, sin(.pi * prog) * 1.28) : 0.0
+        let beamCenter = -4.0 + prog * (cols + 8.0)
+        let beamSpread = 3.8
+
+        let base = isWarn ? ZeroTheme.logoWarnDimRGB : ZeroTheme.logoBaseRGB
+        let peak = isWarn ? ZeroTheme.logoWarnPeakRGB : ZeroTheme.logoPeakRGB
+        let baseColor = Color(red: base.r, green: base.g, blue: base.b)
+        let glowTint: Color = isWarn ? ZeroTheme.amber : Color.white
+
+        var colColors = [Color](repeating: baseColor, count: Self.colsCount)
+        var colBoosts = [Double](repeating: 0.0, count: Self.colsCount)
+
+        if isSweeping {
+            for c in 0..<Self.colsCount {
+                let d = (Double(c) - beamCenter) / beamSpread
+                let boost = env * exp(-(d * d))
+                if boost >= 0.01 {
+                    colBoosts[c] = boost
+                    let r = min(1.0, base.r + (peak.r - base.r) * boost)
+                    let g = min(1.0, base.g + (peak.g - base.g) * boost)
+                    let b = min(1.0, base.b + (peak.b - base.b) * boost)
+                    colColors[c] = Color(red: r, green: g, blue: b)
+                }
+            }
+        }
 
         for dot in Self.activeDots {
             let cx = originX + (Double(dot.col) + 0.5) * cell
             let cy = originY + (Double(dot.row) + 0.5) * cell
+            let boost = colBoosts[dot.col]
 
-            let glowD = dotD * 1.65
+            if boost > 0.25 {
+                let glowD = dotDiameter * (1.0 + 0.80 * boost)
+                let glowRect = CGRect(x: cx - glowD * 0.5, y: cy - glowD * 0.5, width: glowD, height: glowD)
+                context.fill(
+                    Path(ellipseIn: glowRect),
+                    with: .color(glowTint.opacity(0.26 * boost))
+                )
+            }
+
+            let rect = CGRect(x: cx - halfDot, y: cy - halfDot, width: dotDiameter, height: dotDiameter)
             context.fill(
-                Path(ellipseIn: CGRect(x: cx - glowD * 0.5, y: cy - glowD * 0.5, width: glowD, height: glowD)),
-                with: .color(haloCol.opacity(0.24))
-            )
-            context.fill(
-                Path(ellipseIn: CGRect(x: cx - half, y: cy - half, width: dotD, height: dotD)),
-                with: .color(coreCol)
+                Path(ellipseIn: rect),
+                with: .color(colColors[dot.col])
             )
         }
-
-        // Tâm ngắm nhỏ định vị giống hệt ảnh mẫu (bên trái chữ Z và chính giữa chữ O)
-        let reticleCol = (phase == .lockdown ? ZeroTheme.neonRed : ZeroTheme.hazardYellow).opacity(0.90)
-        let oCenter = CGPoint(x: originX + 30.0 * cell, y: originY + 3.5 * cell)
-        let oR = cell * 1.15
-        context.stroke(
-            Path(ellipseIn: CGRect(x: oCenter.x - oR, y: oCenter.y - oR, width: oR * 2, height: oR * 2)),
-            with: .color(reticleCol),
-            lineWidth: 0.95
-        )
-        var oCross = Path()
-        oCross.move(to: CGPoint(x: oCenter.x - oR * 1.4, y: oCenter.y))
-        oCross.addLine(to: CGPoint(x: oCenter.x + oR * 1.4, y: oCenter.y))
-        oCross.move(to: CGPoint(x: oCenter.x, y: oCenter.y - oR * 1.4))
-        oCross.addLine(to: CGPoint(x: oCenter.x, y: oCenter.y + oR * 1.4))
-        context.stroke(oCross, with: .color(reticleCol), lineWidth: 0.8)
-
-        let zCenter = CGPoint(x: originX + 0.2 * cell, y: originY + 3.5 * cell)
-        let zR = cell * 0.85
-        context.stroke(
-            Path(ellipseIn: CGRect(x: zCenter.x - zR, y: zCenter.y - zR, width: zR * 2, height: zR * 2)),
-            with: .color(reticleCol.opacity(0.8)),
-            lineWidth: 0.85
-        )
-        var zCross = Path()
-        zCross.move(to: CGPoint(x: zCenter.x - zR * 1.45, y: zCenter.y))
-        zCross.addLine(to: CGPoint(x: zCenter.x + zR * 1.45, y: zCenter.y))
-        zCross.move(to: CGPoint(x: zCenter.x, y: zCenter.y - zR * 1.45))
-        zCross.addLine(to: CGPoint(x: zCenter.x, y: zCenter.y + zR * 1.45))
-        context.stroke(zCross, with: .color(reticleCol.opacity(0.8)), lineWidth: 0.75)
     }
 }
