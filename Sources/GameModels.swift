@@ -1,6 +1,52 @@
 import Foundation
 import SwiftUI
 
+enum AimMode: Int, CaseIterable, Identifiable {
+    case rest = 0       // -16 deg (Standing idle & running carry)
+    case straight = 1   //   0 deg (Aim & shoot straight ahead)
+    case diagonal = 2   // +42 deg (Aim & shoot diagonally up)
+    case straightUp = 3 // +84 deg (Aim & shoot vertically up)
+
+    var id: Int { rawValue }
+
+    var angleRadians: CGFloat {
+        switch self {
+        case .rest:       return -0.28 // ~ -16 deg
+        case .straight:   return 0.0   //   0 deg
+        case .diagonal:   return 0.73  // ~ +42 deg
+        case .straightUp: return 1.46  // ~ +84 deg
+        }
+    }
+
+    var headTiltRadians: CGFloat {
+        switch self {
+        case .rest:       return 0.0
+        case .straight:   return 0.015
+        case .diagonal:   return 0.11
+        case .straightUp: return 0.22
+        }
+    }
+
+    var label: String {
+        switch self {
+        case .rest:       return "Đứng"
+        case .straight:   return "Thẳng 0°"
+        case .diagonal:   return "Chéo 42°"
+        case .straightUp: return "Lên 84°"
+        }
+    }
+
+    func steppedUp() -> AimMode {
+        let next = min(AimMode.straightUp.rawValue, rawValue + 1)
+        return AimMode(rawValue: next) ?? .straightUp
+    }
+
+    func steppedDown() -> AimMode {
+        let prev = max(AimMode.rest.rawValue, rawValue - 1)
+        return AimMode(rawValue: prev) ?? .rest
+    }
+}
+
 enum HairStyle: String, CaseIterable, Identifiable {
     case teal
     case black

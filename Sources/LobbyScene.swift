@@ -1,22 +1,18 @@
 import SpriteKit
 
-/// Authentic Mobi Army 3 style horizontal test lobby:
-/// - Elevated 3-row stone-block sidewalk (~27% of screen height) so character stands cleanly ABOVE controls
-/// - Crisp constant-speed arcade run (~265 pt/s) matching the original lobby video, instant stop, zero jumping!
 final class LobbyScene: SKScene {
     var moveDirection: CGFloat = 0 // -1 left, 0 stop, +1 right
-    var onHUDUpdate: ((Int, String) -> Void)?
+    var onHUDUpdate: ((Int, String, AimMode) -> Void)?
 
     private let worldNode = SKNode()
     private let cameraNode = SKCameraNode()
     private let playerNode = ChibiCharacterNode()
 
     private let worldWidth: CGFloat = 2400
-    // Elevated stone-block floor height matching original lobby (~27% of 390pt iPhone landscape = 106pt!)
-    private let floorTopY: CGFloat = 106
+    private let floorTopY: CGFloat = 108
     private let maxRunSpeed: CGFloat = 265
-    private let acceleration: CGFloat = 3400
-    private let deceleration: CGFloat = 3800
+    private let acceleration: CGFloat = 3600
+    private let deceleration: CGFloat = 4000
 
     private var velocityX: CGFloat = 0
     private var lastUpdateTime: TimeInterval = 0
@@ -53,15 +49,26 @@ final class LobbyScene: SKScene {
         playerNode.setNameVisible(true, text: name)
     }
 
-    /// Tapping the bottom-right yellow interact button performs the authentic standing gun-raise pose (no jump!).
-    func triggerInteractAction() {
-        if abs(velocityX) < 10 {
-            playerNode.triggerGunRaise(withSmallHop: false)
-        }
+    func stepAimUp() -> AimMode {
+        let next = playerNode.targetAimMode.steppedUp()
+        playerNode.setAimMode(next)
+        return next
+    }
+
+    func stepAimDown() -> AimMode {
+        let prev = playerNode.targetAimMode.steppedDown()
+        playerNode.setAimMode(prev)
+        return prev
+    }
+
+    func triggerShootAction() -> AimMode {
+        // Stop horizontal movement cleanly when firing (just like Mobi Army 3!)
+        velocityX = 0
+        playerNode.triggerShoot()
+        return playerNode.targetAimMode
     }
 
     private func buildEnvironment() {
-        // Simple clean starry night sky (no heavy city)
         let skyRect = SKSpriteNode(
             color: UIColor(red: 0.08, green: 0.11, blue: 0.27, alpha: 1.0),
             size: CGSize(width: worldWidth + 600, height: 800)
@@ -90,7 +97,7 @@ final class LobbyScene: SKScene {
             worldNode.addChild(star)
         }
 
-        // Authentic 3-row dark grey-blue stone brick sidewalk matching original lobby video!
+        // Elevated 3-row dark grey-blue stone brick floor matching original lobby
         let floorBase = SKSpriteNode(
             color: UIColor(red: 0.16, green: 0.19, blue: 0.27, alpha: 1.0),
             size: CGSize(width: worldWidth, height: floorTopY)
@@ -100,7 +107,6 @@ final class LobbyScene: SKScene {
         floorBase.zPosition = -6
         worldNode.addChild(floorBase)
 
-        // Bright upper curb strip where characters stand
         let curbTop = SKSpriteNode(
             color: UIColor(red: 0.42, green: 0.48, blue: 0.60, alpha: 1.0),
             size: CGSize(width: worldWidth, height: 8)
@@ -119,7 +125,6 @@ final class LobbyScene: SKScene {
         curbEdgeDark.zPosition = -3
         worldNode.addChild(curbEdgeDark)
 
-        // Horizontal mortar rows dividing the thick sidewalk into 3 brick courses
         let rowYs: [CGFloat] = [floorTopY - 8, floorTopY - 38, floorTopY - 70]
         for ry in rowYs {
             let line = SKSpriteNode(
@@ -132,51 +137,33 @@ final class LobbyScene: SKScene {
             worldNode.addChild(line)
         }
 
-        // Staggered vertical stone brick seams (gives unmistakable speed sensation when running!)
         let brickW: CGFloat = 52
         let brickCount = Int(worldWidth / brickW) + 1
         for i in 0..<brickCount {
             let baseX = CGFloat(i) * brickW
 
-            // Row 1 seams (top course)
-            let s1 = SKSpriteNode(
-                color: UIColor(red: 0.09, green: 0.11, blue: 0.17, alpha: 0.80),
-                size: CGSize(width: 2, height: 30)
-            )
+            let s1 = SKSpriteNode(color: UIColor(red: 0.09, green: 0.11, blue: 0.17, alpha: 0.80), size: CGSize(width: 2, height: 30))
             s1.position = CGPoint(x: baseX, y: floorTopY - 23)
             s1.zPosition = -4
             worldNode.addChild(s1)
 
-            // Row 2 seams (staggered by half brick)
-            let s2 = SKSpriteNode(
-                color: UIColor(red: 0.09, green: 0.11, blue: 0.17, alpha: 0.80),
-                size: CGSize(width: 2, height: 32)
-            )
+            let s2 = SKSpriteNode(color: UIColor(red: 0.09, green: 0.11, blue: 0.17, alpha: 0.80), size: CGSize(width: 2, height: 32))
             s2.position = CGPoint(x: baseX + brickW * 0.5, y: floorTopY - 54)
             s2.zPosition = -4
             worldNode.addChild(s2)
 
-            // Row 3 seams (bottom course)
-            let s3 = SKSpriteNode(
-                color: UIColor(red: 0.09, green: 0.11, blue: 0.17, alpha: 0.80),
-                size: CGSize(width: 2, height: 36)
-            )
-            s3.position = CGPoint(x: baseX, y: floorTopY - 88)
+            let s3 = SKSpriteNode(color: UIColor(red: 0.09, green: 0.11, blue: 0.17, alpha: 0.80), size: CGSize(width: 2, height: 38))
+            s3.position = CGPoint(x: baseX, y: floorTopY - 89)
             s3.zPosition = -4
             worldNode.addChild(s3)
 
-            // Subtle stone highlight block on alternate bricks
             if i % 2 == 0 {
-                let hi = SKSpriteNode(
-                    color: UIColor(red: 0.22, green: 0.26, blue: 0.36, alpha: 0.50),
-                    size: CGSize(width: brickW - 8, height: 22)
-                )
+                let hi = SKSpriteNode(color: UIColor(red: 0.22, green: 0.26, blue: 0.36, alpha: 0.50), size: CGSize(width: brickW - 8, height: 22))
                 hi.position = CGPoint(x: baseX + brickW * 0.5, y: floorTopY - 23)
                 hi.zPosition = -5
                 worldNode.addChild(hi)
             }
 
-            // Distance marker every 5 bricks
             if i % 5 == 0 {
                 let mark = SKLabelNode(fontNamed: "Menlo-Bold")
                 mark.text = "\(Int(baseX))m"
@@ -188,7 +175,6 @@ final class LobbyScene: SKScene {
             }
         }
 
-        // Left & right boundary markers
         for bx in [CGFloat(32), worldWidth - 32] {
             let barrier = SKShapeNode(rectOf: CGSize(width: 10, height: 38), cornerRadius: 3)
             barrier.fillColor = UIColor(red: 0.96, green: 0.74, blue: 0.22, alpha: 0.9)
@@ -201,9 +187,7 @@ final class LobbyScene: SKScene {
     }
 
     private func setupPlayer() {
-        // Authentic Mobi Army 3 lobby proportion (~55pt tall, standing boldly ON TOP of curb!)
         playerNode.setScale(0.56)
-        playerNode.allowAutoIdleFlourish = false
         playerNode.position = CGPoint(x: worldWidth * 0.5, y: floorTopY - 2)
         playerNode.zPosition = 10
         playerNode.applyAppearance(hair: currentHair, characterClass: currentClass, weapon: currentWeapon)
@@ -242,7 +226,6 @@ final class LobbyScene: SKScene {
         let dt: CGFloat = (lastUpdateTime == 0) ? (1.0 / 60.0) : CGFloat(min(currentTime - lastUpdateTime, 1.0 / 20.0))
         lastUpdateTime = currentTime
 
-        // Crisp snappy start & clean instant stop (zero slippery sliding!)
         if moveDirection != 0 {
             let targetV = moveDirection * maxRunSpeed
             let delta = targetV - velocityX
@@ -288,7 +271,6 @@ final class LobbyScene: SKScene {
 
         playerNode.updateAnimation(dt: dt, horizontalSpeed: velocityX, maxSpeed: maxRunSpeed)
 
-        // Smooth camera tracking with edge clamping
         let halfW = max(180, size.width * 0.5)
         let lookAhead: CGFloat = (velocityX / maxRunSpeed) * 22.0
         let rawTargetX = playerNode.position.x + lookAhead
@@ -299,14 +281,15 @@ final class LobbyScene: SKScene {
 
         fpsAccumulator += TimeInterval(dt)
         fpsFrames += 1
-        if fpsAccumulator >= 0.25 {
+        if fpsAccumulator >= 0.20 {
             currentFPS = Int(round(Double(fpsFrames) / fpsAccumulator))
             fpsAccumulator = 0
             fpsFrames = 0
-            let stateText = abs(velocityX) > 6 ? "Chạy" : "Đứng"
+            let aim = playerNode.targetAimMode
+            let stateText = abs(velocityX) > 6 ? "Chạy" : aim.label
             let fpsVal = currentFPS
             DispatchQueue.main.async { [weak self] in
-                self?.onHUDUpdate?(fpsVal, stateText)
+                self?.onHUDUpdate?(fpsVal, stateText, aim)
             }
         }
     }

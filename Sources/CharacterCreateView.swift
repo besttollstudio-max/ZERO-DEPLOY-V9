@@ -5,13 +5,25 @@ final class PreviewChibiScene: SKScene {
     let characterNode = ChibiCharacterNode()
     private var lastUpdateTime: TimeInterval = 0
 
+    // Authentic video_1.mp4 showcase loop stages
+    private enum ShowcaseStage: Int, CaseIterable {
+        case idleStart = 0
+        case aimDiagonal
+        case idleMid
+        case aimUp
+        case aimStraightShoot
+        case runInPlace
+    }
+
+    private var stage: ShowcaseStage = .idleStart
+    private var stageTimer: CGFloat = 0
+    private var didFireInStage: Bool = false
+
     override func didMove(to view: SKView) {
         backgroundColor = .clear
         scaleMode = .resizeFill
         if characterNode.parent == nil {
             characterNode.setNameVisible(false)
-            characterNode.allowAutoIdleFlourish = true
-            // Crisp original Mobi Army 3 proportion inside blue panel (~57pt tall)
             characterNode.setScale(0.58)
             addChild(characterNode)
         }
@@ -27,14 +39,71 @@ final class PreviewChibiScene: SKScene {
         characterNode.position = CGPoint(x: size.width * 0.44, y: max(12, size.height * 0.14))
     }
 
-    func updateCharacter(hair: HairStyle, characterClass: CharacterClass, weapon: WeaponType, flourish: Bool) {
-        characterNode.applyAppearance(hair: hair, characterClass: characterClass, weapon: weapon, triggerFlourish: flourish)
+    func updateCharacter(hair: HairStyle, characterClass: CharacterClass, weapon: WeaponType, changed: Bool) {
+        characterNode.applyAppearance(hair: hair, characterClass: characterClass, weapon: weapon, triggerPreviewHop: changed)
+        if changed {
+            // Immediately show a snappy straight/up aim preview when switching hair/outfit/gun
+            stage = .aimStraightShoot
+            stageTimer = 0
+            didFireInStage = false
+        }
     }
 
     override func update(_ currentTime: TimeInterval) {
         let dt: CGFloat = (lastUpdateTime == 0) ? (1.0 / 60.0) : CGFloat(min(currentTime - lastUpdateTime, 0.05))
         lastUpdateTime = currentTime
-        characterNode.updateAnimation(dt: dt, horizontalSpeed: 0, maxSpeed: 265)
+        stageTimer += dt
+
+        var simulatedRunSpeed: CGFloat = 0
+
+        switch stage {
+        case .idleStart:
+            characterNode.setAimMode(.rest)
+            if stageTimer >= 1.35 { advanceStage() }
+
+        case .aimDiagonal:
+            characterNode.setAimMode(.diagonal)
+            if !didFireInStage && stageTimer >= 0.48 {
+                didFireInStage = true
+                characterNode.triggerShoot(overrideAim: .diagonal)
+            }
+            if stageTimer >= 1.45 { advanceStage() }
+
+        case .idleMid:
+            characterNode.setAimMode(.rest)
+            if stageTimer >= 0.90 { advanceStage() }
+
+        case .aimUp:
+            characterNode.setAimMode(.straightUp)
+            if !didFireInStage && stageTimer >= 0.48 {
+                didFireInStage = true
+                characterNode.triggerShoot(overrideAim: .straightUp)
+            }
+            if stageTimer >= 1.45 { advanceStage() }
+
+        case .aimStraightShoot:
+            characterNode.setAimMode(.straight)
+            if !didFireInStage && stageTimer >= 0.38 {
+                didFireInStage = true
+                characterNode.triggerShoot(overrideAim: .straight)
+            }
+            if stageTimer >= 1.35 { advanceStage() }
+
+        case .runInPlace:
+            characterNode.setAimMode(.rest)
+            simulatedRunSpeed = 265
+            if stageTimer >= 1.75 { advanceStage() }
+        }
+
+        characterNode.updateAnimation(dt: dt, horizontalSpeed: simulatedRunSpeed, maxSpeed: 265)
+    }
+
+    private func advanceStage() {
+        let all = ShowcaseStage.allCases
+        let nextIdx = (stage.rawValue + 1) % all.count
+        stage = all[nextIdx]
+        stageTimer = 0
+        didFireInStage = false
     }
 }
 
@@ -59,7 +128,7 @@ struct ChibiPreviewSKView: UIViewRepresentable {
         skView.presentScene(context.coordinator.scene)
         let sig = "\(hair.rawValue)_\(characterClass.rawValue)_\(weapon.rawValue)"
         context.coordinator.lastSignature = sig
-        context.coordinator.scene.updateCharacter(hair: hair, characterClass: characterClass, weapon: weapon, flourish: false)
+        context.coordinator.scene.updateCharacter(hair: hair, characterClass: characterClass, weapon: weapon, changed: false)
         return skView
     }
 
@@ -67,7 +136,7 @@ struct ChibiPreviewSKView: UIViewRepresentable {
         let sig = "\(hair.rawValue)_\(characterClass.rawValue)_\(weapon.rawValue)"
         if context.coordinator.lastSignature != sig {
             context.coordinator.lastSignature = sig
-            context.coordinator.scene.updateCharacter(hair: hair, characterClass: characterClass, weapon: weapon, flourish: true)
+            context.coordinator.scene.updateCharacter(hair: hair, characterClass: characterClass, weapon: weapon, changed: true)
         }
     }
 }
@@ -117,7 +186,7 @@ struct GameYellowButton: View {
 struct ScalePressButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.95 : 1.0)
+            .scaleEffect(configuration.isPressed ? 0.94 : 1.0)
             .animation(.easeOut(duration: 0.08), value: configuration.isPressed)
     }
 }
@@ -289,7 +358,7 @@ struct CharacterCreateView: View {
                                     characterClass: store.characterClass,
                                     weapon: store.weapon
                                 )
-                                .frame(height: compactHeight ? 76 : 86)
+                                .frame(height: compactHeight ? 78 : 88)
                             }
                             .frame(maxWidth: .infinity)
 

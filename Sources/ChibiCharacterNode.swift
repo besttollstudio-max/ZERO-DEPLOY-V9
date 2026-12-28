@@ -1,25 +1,21 @@
 import SpriteKit
 
-/// Authentic Mobi Army 3 style articulated squat chibi:
-/// - Near right arm (red sleeve + black fingerless fist) rests snugly against belly inside torso layer.
-/// - Weapon is held out of sight by the far left hand BEHIND the torso (`weaponPivot.zPosition = -1`),
-///   emerging cleanly from behind the chest edge at -16 deg and rotating up cleanly during idle flourish.
-/// - Fast, snappy arcade leg cycle during horizontal running (zero sliding, zero lobby jumping).
 final class ChibiCharacterNode: SKNode {
     private let shadowNode: SKShapeNode
     private let flipNode = SKNode()
-    private let bodyRoot = SKNode() // Moves vertically for tiny equip/preview flourish hop
+    private let bodyRoot = SKNode()
 
-    private let rightLegPivot = SKNode() // Far leg (behind)
-    private let leftLegPivot = SKNode()  // Near leg (front)
+    private let rightLegPivot = SKNode() // Far leg
+    private let leftLegPivot = SKNode()  // Near leg
     private let upperBodyPivot = SKNode()
-    private let weaponPivot = SKNode()   // Strictly behind torso!
+    private let weaponPivot = SKNode()   // Strictly behind torso (`zPosition = -1`)
     private let headPivot = SKNode()
 
     private let rightLegSprite = SKSpriteNode()
     private let leftLegSprite = SKSpriteNode()
     private let torsoSprite = SKSpriteNode()
     private let weaponSprite = SKSpriteNode()
+    private let muzzleFlashNode = SKSpriteNode()
     private let headSprite = SKSpriteNode()
 
     // Nameplate outside flipNode so text never mirrors
@@ -27,17 +23,21 @@ final class ChibiCharacterNode: SKNode {
     private let nameOutlineLabel = SKLabelNode(fontNamed: "Helvetica-Bold")
     private let nameLabel = SKLabelNode(fontNamed: "Helvetica-Bold")
 
-    // Animation state
+    // Core animation state
     private var animTime: CGFloat = 0
     private var stridePhase: CGFloat = 0
     private var facingRight: Bool = true
+    private var currentWeapon: WeaponType = .at
 
-    // Authentic Mobi Army 3 idle/equip gun-raise flourish (used in character creation & interact tap)
-    var allowAutoIdleFlourish: Bool = false
-    private var idleFlourishTimer: CGFloat = 2.6
-    private var flourishProgress: CGFloat = 0
-    private var isFlourishing: Bool = false
-    private var flourishHasHop: Bool = false
+    // Aiming & recoil state
+    private(set) var targetAimMode: AimMode = .rest
+    private var currentGunAngle: CGFloat = AimMode.rest.angleRadians
+    private var recoilAmount: CGFloat = 0          // 1 -> 0 springy kickback along barrel
+    private var flashTimer: CGFloat = 0            // muzzle flash visibility countdown
+    private var burstRemaining: Int = 0            // multi-shot queue for K98 (2) & MG42 (3)
+    private var burstCooldown: CGFloat = 0
+    private var equipHopProgress: CGFloat = 0      // brief preview hop when switching gear
+    private var isEquipHopping: Bool = false
 
     // Exact SpriteKit offsets matching extracted v4 assets (foot ground = (0, 0))
     private let hipY: CGFloat = 12.5
@@ -46,7 +46,8 @@ final class ChibiCharacterNode: SKNode {
     private let baseUpperY: CGFloat = 12.0
     private let neckLocalX: CGFloat = -2.16
     private let neckLocalY: CGFloat = 25.5
-    private let baseGunAngle: CGFloat = -0.27 // ~ -15.5 deg downward carry matching IMG_9612
+    private var baseWeaponSocket = CGPoint(x: 7.5, y: 19.2)
+    private var muzzleTipLocal = CGPoint(x: 49.0, y: 0.0)
 
     override init() {
         shadowNode = SKShapeNode(ellipseOf: CGSize(width: 52, height: 12))
@@ -81,12 +82,23 @@ final class ChibiCharacterNode: SKNode {
         bodyRoot.addChild(upperBodyPivot)
 
         // Hidden left-hand weapon pivot strictly BEHIND torso (`zPosition = -1`)
-        weaponPivot.position = CGPoint(x: 8.5, y: 31.0 - baseUpperY)
+        weaponPivot.position = baseWeaponSocket
         weaponPivot.zPosition = -1
-        weaponPivot.zRotation = baseGunAngle
+        weaponPivot.zRotation = AimMode.rest.angleRadians
         weaponSprite.anchorPoint = CGPoint(x: 0.06, y: 0.50)
         weaponSprite.position = .zero
         weaponPivot.addChild(weaponSprite)
+
+        // Crisp muzzle flash attached directly to weaponSprite so it ALWAYS aligns with barrel tip!
+        let flashTex = SKTexture(imageNamed: "muzzle_flash")
+        flashTex.filteringMode = .linear
+        muzzleFlashNode.texture = flashTex
+        muzzleFlashNode.size = CGSize(width: 30, height: 24)
+        muzzleFlashNode.anchorPoint = CGPoint(x: 0.08, y: 0.50)
+        muzzleFlashNode.zPosition = 2
+        muzzleFlashNode.isHidden = true
+        weaponSprite.addChild(muzzleFlashNode)
+
         upperBodyPivot.addChild(weaponPivot)
 
         // Torso + red sleeve + black fist + lumpy olive backpack in front of weapon base
@@ -101,7 +113,7 @@ final class ChibiCharacterNode: SKNode {
         headPivot.addChild(headSprite)
         upperBodyPivot.addChild(headPivot)
 
-        // Crisp nameplate above hair (stays unflipped)
+        // Nameplate above hair (unflipped)
         nameContainer.zPosition = 20
         nameContainer.position = CGPoint(x: -2, y: 102)
 
@@ -138,7 +150,13 @@ final class ChibiCharacterNode: SKNode {
         flipNode.xScale = right ? 1.0 : -1.0
     }
 
-    func applyAppearance(hair: HairStyle, characterClass: CharacterClass, weapon: WeaponType, triggerFlourish: Bool = false) {
+    func setAimMode(_ mode: AimMode) {
+        targetAimMode = mode
+    }
+
+    func applyAppearance(hair: HairStyle, characterClass: CharacterClass, weapon: WeaponType, triggerPreviewHop: Bool = false) {
+        currentWeapon = weapon
+
         let headTex = SKTexture(imageNamed: hair.headAssetName)
         headTex.filteringMode = .linear
         headSprite.texture = headTex
@@ -164,55 +182,139 @@ final class ChibiCharacterNode: SKNode {
         weaponSprite.texture = gunTex
         weaponSprite.size = gunTex.size()
 
-        // Slight socket calibration per weapon so barrel emerges cleanly right from chest edge
+        // Exact socket & muzzle tip coordinates per weapon (@2x -> pt)
         switch weapon {
         case .at:
-            weaponPivot.position = CGPoint(x: 7.5, y: 31.2 - baseUpperY)
+            baseWeaponSocket = CGPoint(x: 7.5, y: 31.2 - baseUpperY)
             weaponSprite.anchorPoint = CGPoint(x: 0.06, y: 0.50)
+            muzzleTipLocal = CGPoint(x: 49.0, y: 0.0)
         case .k98:
-            weaponPivot.position = CGPoint(x: 6.5, y: 30.8 - baseUpperY)
+            baseWeaponSocket = CGPoint(x: 6.5, y: 30.8 - baseUpperY)
             weaponSprite.anchorPoint = CGPoint(x: 0.08, y: 0.44)
+            muzzleTipLocal = CGPoint(x: 55.0, y: 2.0)
         case .mg42:
-            weaponPivot.position = CGPoint(x: 6.5, y: 29.8 - baseUpperY)
+            baseWeaponSocket = CGPoint(x: 6.5, y: 29.8 - baseUpperY)
             weaponSprite.anchorPoint = CGPoint(x: 0.08, y: 0.56)
+            muzzleTipLocal = CGPoint(x: 54.0, y: 2.5)
         }
+        weaponPivot.position = baseWeaponSocket
+        muzzleFlashNode.position = muzzleTipLocal
 
-        if triggerFlourish {
-            triggerGunRaise(withSmallHop: true)
+        if triggerPreviewHop {
+            isEquipHopping = true
+            equipHopProgress = 0
         }
     }
 
-    /// Triggers the authentic Mobi Army 3 gun-raise inspect animation seen in the character creation video.
-    func triggerGunRaise(withSmallHop: Bool) {
-        isFlourishing = true
-        flourishProgress = 0
-        flourishHasHop = withSmallHop
-        idleFlourishTimer = 3.6
+    /// Fires weapon burst at current aim angle (if resting at -16°, snaps to 0° straight shot!).
+    func triggerShoot(overrideAim: AimMode? = nil) {
+        if let forced = overrideAim {
+            targetAimMode = forced
+        } else if targetAimMode == .rest {
+            targetAimMode = .straight
+        }
+        burstRemaining = currentWeapon.bulletCount
+        burstCooldown = 0
     }
 
+    private func fireSingleShot() {
+        recoilAmount = 1.0
+        flashTimer = (currentWeapon == .at) ? 0.13 : 0.09
+        muzzleFlashNode.isHidden = false
+        let flashScale: CGFloat = (currentWeapon == .at) ? 1.18 : (currentWeapon == .mg42 ? 0.92 : 0.85)
+        muzzleFlashNode.setScale(flashScale)
+        muzzleFlashNode.zRotation = CGFloat.random(in: -0.14...0.14)
+
+        // Subtle cartoon smoke puff emitted from exact barrel tip into parent world space
+        if let host = parent {
+            let tipInHost = weaponSprite.convert(muzzleTipLocal, to: host)
+            let puff = SKShapeNode(circleOfRadius: currentWeapon == .at ? 4.8 : 3.2)
+            puff.fillColor = UIColor(white: 0.94, alpha: 0.55)
+            puff.strokeColor = .clear
+            puff.position = tipInHost
+            puff.zPosition = zPosition + 2
+            host.addChild(puff)
+
+            let dirX: CGFloat = facingRight ? 1.0 : -1.0
+            let dx = cos(currentGunAngle) * 14.0 * dirX
+            let dy = sin(currentGunAngle) * 14.0 + 7.0
+            let move = SKAction.moveBy(x: dx, y: dy, duration: 0.28)
+            let grow = SKAction.scale(to: 1.8, duration: 0.28)
+            let fade = SKAction.fadeOut(withDuration: 0.28)
+            puff.run(SKAction.sequence([SKAction.group([move, grow, fade]), SKAction.removeFromParent()]))
+        }
+    }
+
+    /// Unified 60 FPS animation update.
+    /// - Parameters:
+    ///   - dt: delta time in seconds
+    ///   - horizontalSpeed: ground velocity in pt/s (or simulated run speed when `forceRunInPlace` is true)
+    ///   - maxSpeed: top run speed in pt/s
     func updateAnimation(dt: CGFloat, horizontalSpeed: CGFloat, maxSpeed: CGFloat) {
         let clampedDt = min(dt, 1.0 / 20.0)
         animTime += clampedDt
+
+        // Process multi-shot weapon bursts (AT = 1, K98 = 2, MG42 = 3)
+        if burstRemaining > 0 {
+            burstCooldown -= clampedDt
+            if burstCooldown <= 0 {
+                fireSingleShot()
+                burstRemaining -= 1
+                burstCooldown = (currentWeapon == .mg42) ? 0.11 : 0.16
+            }
+        }
+
+        // Decay recoil & muzzle flash cleanly
+        if recoilAmount > 0 {
+            recoilAmount = max(0, recoilAmount - clampedDt * 6.5)
+        }
+        if flashTimer > 0 {
+            flashTimer -= clampedDt
+            if flashTimer <= 0 {
+                muzzleFlashNode.isHidden = true
+            }
+        }
+
+        // Optional brief preview hop when swapping gear in character creation
+        if isEquipHopping {
+            equipHopProgress += clampedDt
+            let hopDuration: CGFloat = 0.30
+            if equipHopProgress >= hopDuration {
+                isEquipHopping = false
+                bodyRoot.position.y = 0
+            } else {
+                let hp = equipHopProgress / hopDuration
+                bodyRoot.position.y = sin(hp * .pi) * 6.0
+            }
+        } else {
+            bodyRoot.position.y = 0
+        }
 
         let absSpeed = abs(horizontalSpeed)
         let speedRatio = min(1.0, absSpeed / max(1.0, maxSpeed))
         let isRunning = absSpeed > 5.0
 
-        if isRunning {
-            // Cancel idle flourish immediately when moving
-            isFlourishing = false
-            flourishProgress = 0
-            bodyRoot.position.y = 0
+        // Compute smooth recoil kickback values
+        let kickCurve = recoilAmount * recoilAmount
+        let gunKickBack: CGFloat = -kickCurve * (currentWeapon == .at ? 7.5 : 5.0)
+        let bodyKickTilt: CGFloat = kickCurve * (currentWeapon == .at ? 0.10 : 0.06)
+        let bodyKickX: CGFloat = -kickCurve * (currentWeapon == .at ? 2.4 : 1.5)
 
-            // Fast, punchy Mobi Army 3 arcade leg-pump cadence (~2.8 full cycles/sec)
-            stridePhase += clampedDt * (10.5 + speedRatio * 7.5)
+        if isRunning {
+            // While running, lower gun cleanly back to -16 deg carry posture
+            targetAimMode = .rest
+            let angleLerp = min(1.0, clampedDt * 18.0)
+            currentGunAngle += (AimMode.rest.angleRadians - currentGunAngle) * angleLerp
+
+            // Crisp, unmistakable Mobi Army 3 arcade stride cycle (~3 cycles/sec)
+            stridePhase += clampedDt * (11.5 + speedRatio * 7.5)
             let s = sin(stridePhase)
             let c = cos(stridePhase)
 
-            // Generous stubby-leg swing + clear forward lift so feet NEVER look like ice skating
-            let swingAngle: CGFloat = 0.58 * speedRatio
-            let stepReach: CGFloat = 6.2 * speedRatio
-            let stepLift: CGFloat = 4.2 * speedRatio
+            // Wide stubby-leg swing + clear lift so running looks punchy and grounded (zero ice-skating!)
+            let swingAngle: CGFloat = 0.68 * speedRatio
+            let stepReach: CGFloat = 7.2 * speedRatio
+            let stepLift: CGFloat = 4.5 * speedRatio
 
             leftLegPivot.zRotation = s * swingAngle
             rightLegPivot.zRotation = -s * swingAngle
@@ -223,87 +325,61 @@ final class ChibiCharacterNode: SKNode {
             leftLegPivot.position.y = hipY + max(0, c) * stepLift
             rightLegPivot.position.y = hipY + max(0, -c) * stepLift
 
-            // Slight forward run lean + crisp double-bounce synced to steps
+            // Forward sprint lean + rhythmic double-bounce
             let bounce = abs(s) * 2.8 * speedRatio
+            upperBodyPivot.position.x = bodyKickX
             upperBodyPivot.position.y = baseUpperY + bounce
-            upperBodyPivot.zRotation = -0.075 * speedRatio + s * 0.022 * speedRatio
+            upperBodyPivot.zRotation = -0.09 * speedRatio + s * 0.025 * speedRatio + bodyKickTilt
 
-            // Head follows with slight crisp bob
             let headWave = sin(stridePhase * 2.0 - 0.45)
             headPivot.position.y = neckLocalY + headWave * 0.9 * speedRatio
             headPivot.zRotation = 0.03 * speedRatio - headWave * 0.015 * speedRatio
 
-            // Gun behind chest stays aimed forward-down, bouncing rhythmically with steps
-            weaponPivot.zRotation = baseGunAngle + 0.04 * speedRatio + s * 0.055 * speedRatio
+            weaponPivot.position = baseWeaponSocket
+            weaponPivot.zRotation = currentGunAngle + 0.04 * speedRatio + s * 0.06 * speedRatio
+            weaponSprite.position = CGPoint(x: gunKickBack, y: 0)
 
-            shadowNode.xScale = 1.0 + abs(s) * 0.10 * speedRatio
-            shadowNode.alpha = 1.0
+            shadowNode.xScale = 1.0 + abs(s) * 0.12 * speedRatio
         } else {
-            // Plant both stubby boots cleanly on ground
-            let settle = min(1.0, clampedDt * 18.0)
-            leftLegPivot.zRotation += (0 - leftLegPivot.zRotation) * settle
-            rightLegPivot.zRotation += (0 - rightLegPivot.zRotation) * settle
-            leftLegPivot.position.x += (leftHipX - leftLegPivot.position.x) * settle
-            rightLegPivot.position.x += (rightHipX - rightLegPivot.position.x) * settle
+            let settle = min(1.0, clampedDt * 16.0)
+            let isAiming = (targetAimMode != .rest)
+
+            // When aiming/shooting, brace legs slightly wider for a grounded tactical stance!
+            let stanceSpread: CGFloat = isAiming ? 2.2 : 0.0
+            let stanceRot: CGFloat = isAiming ? 0.08 : 0.0
+            leftLegPivot.zRotation += (stanceRot - leftLegPivot.zRotation) * settle
+            rightLegPivot.zRotation += (-stanceRot - rightLegPivot.zRotation) * settle
+            leftLegPivot.position.x += ((leftHipX - stanceSpread) - leftLegPivot.position.x) * settle
+            rightLegPivot.position.x += ((rightHipX + stanceSpread) - rightLegPivot.position.x) * settle
             leftLegPivot.position.y += (hipY - leftLegPivot.position.y) * settle
             rightLegPivot.position.y += (hipY - rightLegPivot.position.y) * settle
 
+            // Smooth gun angle interpolation to exact target (Rest -16°, Straight 0°, Diagonal +42°, Up +84°)
+            let aimSpeed: CGFloat = min(1.0, clampedDt * 15.0)
+            currentGunAngle += (targetAimMode.angleRadians - currentGunAngle) * aimSpeed
+
+            // Adjust socket slightly forward/up when pointing straight up (+84°) so barrel rises cleanly right in front of face
+            let upBlend = max(0, min(1, (currentGunAngle - 0.5) / 0.96))
+            let socketX = baseWeaponSocket.x + upBlend * 2.8
+            let socketY = baseWeaponSocket.y + upBlend * 2.4
+            weaponPivot.position = CGPoint(x: socketX, y: socketY)
+
             let breathe = sin(animTime * 3.2)
-            upperBodyPivot.position.y += (baseUpperY + breathe * 1.0 - upperBodyPivot.position.y) * settle
-            upperBodyPivot.zRotation += (0 - upperBodyPivot.zRotation) * settle
+            let breatheAmp: CGFloat = isAiming ? 0.55 : 1.05
+            upperBodyPivot.position.x += (bodyKickX - upperBodyPivot.position.x) * min(1.0, clampedDt * 22.0)
+            upperBodyPivot.position.y += ((baseUpperY + breathe * breatheAmp) - upperBodyPivot.position.y) * settle
+            upperBodyPivot.zRotation += (bodyKickTilt - upperBodyPivot.zRotation) * min(1.0, clampedDt * 22.0)
 
-            if isFlourishing {
-                flourishProgress += clampedDt
-                let duration: CGFloat = 1.25
-                if flourishProgress >= duration {
-                    isFlourishing = false
-                    flourishProgress = 0
-                    bodyRoot.position.y = 0
-                } else {
-                    let p = flourishProgress / duration
-                    // Smooth raise -> brief hold -> smooth lower (matching 03BAF13E video 00:02.6 & 00:05.3)
-                    let curve: CGFloat
-                    if p < 0.24 {
-                        let t = p / 0.24
-                        curve = t * t * (3.0 - 2.0 * t)
-                    } else if p < 0.64 {
-                        curve = 1.0
-                    } else {
-                        let t = (p - 0.64) / 0.36
-                        curve = 1.0 - (t * t * (3.0 - 2.0 * t))
-                    }
+            // Head tilts naturally upward when aiming diagonally or straight up!
+            let desiredHeadTilt = targetAimMode.headTiltRadians + breathe * 0.015 + bodyKickTilt * 0.6
+            headPivot.position.y += ((neckLocalY + breathe * 0.35) - headPivot.position.y) * settle
+            headPivot.zRotation += (desiredHeadTilt - headPivot.zRotation) * settle
 
-                    // Raise barrel up to ~ +50 deg & tilt head slightly up looking along aim!
-                    weaponPivot.zRotation = baseGunAngle + curve * 1.15
-                    headPivot.zRotation = curve * 0.11
-                    headPivot.position.y = neckLocalY + breathe * 0.35 + curve * 0.8
+            weaponPivot.zRotation = currentGunAngle + breathe * 0.02
+            weaponSprite.position = CGPoint(x: gunKickBack, y: 0)
 
-                    // Optional tiny preview hop when switching gear in character creation
-                    if flourishHasHop && p < 0.32 {
-                        let hp = p / 0.32
-                        let hopY = sin(hp * .pi) * 6.5
-                        bodyRoot.position.y = hopY
-                        shadowNode.xScale = 1.0 - (hopY / 35.0)
-                    } else {
-                        bodyRoot.position.y = 0
-                        shadowNode.xScale += (1.0 - shadowNode.xScale) * settle
-                    }
-                }
-            } else {
-                bodyRoot.position.y += (0 - bodyRoot.position.y) * settle
-                headPivot.position.y += (neckLocalY + breathe * 0.4 - headPivot.position.y) * settle
-                headPivot.zRotation += (breathe * 0.015 - headPivot.zRotation) * settle
-                weaponPivot.zRotation += (baseGunAngle + breathe * 0.025 - weaponPivot.zRotation) * settle
-                shadowNode.xScale += (1.0 - shadowNode.xScale) * settle
-
-                if allowAutoIdleFlourish {
-                    idleFlourishTimer -= clampedDt
-                    if idleFlourishTimer <= 0 {
-                        triggerGunRaise(withSmallHop: false)
-                        idleFlourishTimer = 3.8
-                    }
-                }
-            }
+            let targetShadow: CGFloat = isEquipHopping ? 0.85 : (isAiming ? 1.06 : 1.0)
+            shadowNode.xScale += (targetShadow - shadowNode.xScale) * settle
         }
     }
 }

@@ -5,12 +5,14 @@ final class LobbyController: ObservableObject {
     let scene = LobbyScene(size: CGSize(width: 844, height: 390))
     @Published var liveFPS: Int = 60
     @Published var moveState: String = "Đứng"
+    @Published var aimMode: AimMode = .rest
     @Published var activeDirection: Int = 0
 
     init() {
-        scene.onHUDUpdate = { [weak self] fps, state in
+        scene.onHUDUpdate = { [weak self] fps, state, aim in
             self?.liveFPS = fps
             self?.moveState = state
+            self?.aimMode = aim
         }
     }
 
@@ -27,11 +29,29 @@ final class LobbyController: ObservableObject {
         if activeDirection != dir {
             activeDirection = dir
             scene.moveDirection = CGFloat(dir)
+            if dir != 0 {
+                aimMode = .rest
+                moveState = "Chạy"
+            }
         }
     }
 
-    func triggerInteract() {
-        scene.triggerInteractAction()
+    func aimUp() {
+        setDirection(0)
+        aimMode = scene.stepAimUp()
+        moveState = aimMode.label
+    }
+
+    func aimDown() {
+        setDirection(0)
+        aimMode = scene.stepAimDown()
+        moveState = aimMode.label
+    }
+
+    func fire() {
+        setDirection(0)
+        aimMode = scene.triggerShootAction()
+        moveState = aimMode.label
     }
 }
 
@@ -51,34 +71,43 @@ struct LobbySKView: UIViewRepresentable {
     func updateUIView(_ uiView: SKView, context: Context) {}
 }
 
-/// Custom rounded triangle shape matching the exact original Mobi Army 3 Left/Right lobby controls!
 struct RoundedArrowShape: Shape {
-    let pointingLeft: Bool
+    enum Direction { case left, right, up, down }
+    let direction: Direction
 
     func path(in rect: CGRect) -> Path {
         let w = rect.width
         let h = rect.height
-        let r: CGFloat = 9.0
-        let tip: CGPoint
-        let topCorner: CGPoint
-        let botCorner: CGPoint
+        let r: CGFloat = min(w, h) * 0.16
+        let p1: CGPoint
+        let p2: CGPoint
+        let p3: CGPoint
 
-        if pointingLeft {
-            tip = CGPoint(x: 2, y: h * 0.5)
-            topCorner = CGPoint(x: w - 2, y: 2)
-            botCorner = CGPoint(x: w - 2, y: h - 2)
-        } else {
-            tip = CGPoint(x: w - 2, y: h * 0.5)
-            topCorner = CGPoint(x: 2, y: 2)
-            botCorner = CGPoint(x: 2, y: h - 2)
+        switch direction {
+        case .left:
+            p1 = CGPoint(x: 2, y: h * 0.5)
+            p2 = CGPoint(x: w - 2, y: 2)
+            p3 = CGPoint(x: w - 2, y: h - 2)
+        case .right:
+            p1 = CGPoint(x: w - 2, y: h * 0.5)
+            p2 = CGPoint(x: 2, y: 2)
+            p3 = CGPoint(x: 2, y: h - 2)
+        case .up:
+            p1 = CGPoint(x: w * 0.5, y: 2)
+            p2 = CGPoint(x: w - 2, y: h - 2)
+            p3 = CGPoint(x: 2, y: h - 2)
+        case .down:
+            p1 = CGPoint(x: w * 0.5, y: h - 2)
+            p2 = CGPoint(x: w - 2, y: 2)
+            p3 = CGPoint(x: 2, y: 2)
         }
 
         var path = Path()
-        let midBase = CGPoint(x: (topCorner.x + botCorner.x) * 0.5, y: (topCorner.y + botCorner.y) * 0.5)
-        path.move(to: midBase)
-        path.addArc(tangent1End: topCorner, tangent2End: tip, radius: r)
-        path.addArc(tangent1End: tip, tangent2End: botCorner, radius: r)
-        path.addArc(tangent1End: botCorner, tangent2End: topCorner, radius: r)
+        let mid23 = CGPoint(x: (p2.x + p3.x) * 0.5, y: (p2.y + p3.y) * 0.5)
+        path.move(to: mid23)
+        path.addArc(tangent1End: p2, tangent2End: p1, radius: r)
+        path.addArc(tangent1End: p1, tangent2End: p3, radius: r)
+        path.addArc(tangent1End: p3, tangent2End: p2, radius: r)
         path.closeSubpath()
         return path
     }
@@ -96,8 +125,8 @@ struct DirectionalPadView: View {
         let totalWidth = arrowW * 2 + gap
 
         HStack(spacing: gap) {
-            arrowItem(pointingLeft: true, isActive: activeDirection == -1)
-            arrowItem(pointingLeft: false, isActive: activeDirection == 1)
+            arrowItem(dir: .left, isActive: activeDirection == -1)
+            arrowItem(dir: .right, isActive: activeDirection == 1)
         }
         .frame(width: totalWidth, height: arrowH)
         .contentShape(Rectangle())
@@ -117,9 +146,9 @@ struct DirectionalPadView: View {
         )
     }
 
-    private func arrowItem(pointingLeft: Bool, isActive: Bool) -> some View {
+    private func arrowItem(dir: RoundedArrowShape.Direction, isActive: Bool) -> some View {
         ZStack {
-            RoundedArrowShape(pointingLeft: pointingLeft)
+            RoundedArrowShape(direction: dir)
                 .fill(
                     LinearGradient(
                         colors: isActive
@@ -129,7 +158,7 @@ struct DirectionalPadView: View {
                         endPoint: .bottom
                     )
                 )
-            RoundedArrowShape(pointingLeft: pointingLeft)
+            RoundedArrowShape(direction: dir)
                 .stroke(Color(red: 0.18, green: 0.10, blue: 0.03).opacity(0.88), lineWidth: 2.2)
         }
         .frame(width: arrowW, height: arrowH)
@@ -149,6 +178,7 @@ struct LobbyView: View {
                 .ignoresSafeArea()
 
             VStack {
+                // Top HUD Bar
                 HStack {
                     GameBackButton {
                         controller.setDirection(0)
@@ -195,39 +225,96 @@ struct LobbyView: View {
 
                 Spacer()
 
-                // Controls sit cleanly INSIDE the elevated dark grey brick floor band!
+                // Bottom Controls sitting cleanly inside the elevated 3-row stone brick band
                 HStack(alignment: .bottom) {
+                    // Bottom-Left: Left / Right Run Pad
                     DirectionalPadView(activeDirection: controller.activeDirection) { dir in
                         controller.setDirection(dir)
                     }
 
                     Spacer()
 
-                    Button {
-                        controller.triggerInteract()
-                    } label: {
-                        Circle()
-                            .fill(
-                                LinearGradient(
-                                    colors: [
-                                        Color(red: 0.94, green: 0.78, blue: 0.30).opacity(0.68),
-                                        Color(red: 0.82, green: 0.60, blue: 0.16).opacity(0.68)
-                                    ],
-                                    startPoint: .top,
-                                    endPoint: .bottom
-                                )
-                            )
-                            .overlay(
+                    // Bottom-Right: Compact Aim Up/Down + Fire Circle (test Straight, Diagonal, Up, Recoil!)
+                    HStack(alignment: .center, spacing: 14) {
+                        VStack(spacing: 8) {
+                            Button {
+                                controller.aimUp()
+                            } label: {
+                                ZStack {
+                                    RoundedArrowShape(direction: .up)
+                                        .fill(
+                                            LinearGradient(
+                                                colors: [
+                                                    Color(red: 0.96, green: 0.82, blue: 0.34).opacity(controller.aimMode == .straightUp ? 0.38 : 0.78),
+                                                    Color(red: 0.84, green: 0.62, blue: 0.16).opacity(controller.aimMode == .straightUp ? 0.38 : 0.78)
+                                                ],
+                                                startPoint: .top,
+                                                endPoint: .bottom
+                                            )
+                                        )
+                                    RoundedArrowShape(direction: .up)
+                                        .stroke(Color(red: 0.18, green: 0.10, blue: 0.03).opacity(0.85), lineWidth: 2.0)
+                                }
+                                .frame(width: 36, height: 28)
+                            }
+                            .buttonStyle(ScalePressButtonStyle())
+
+                            Button {
+                                controller.aimDown()
+                            } label: {
+                                ZStack {
+                                    RoundedArrowShape(direction: .down)
+                                        .fill(
+                                            LinearGradient(
+                                                colors: [
+                                                    Color(red: 0.96, green: 0.82, blue: 0.34).opacity(controller.aimMode == .rest ? 0.38 : 0.78),
+                                                    Color(red: 0.84, green: 0.62, blue: 0.16).opacity(controller.aimMode == .rest ? 0.38 : 0.78)
+                                                ],
+                                                startPoint: .top,
+                                                endPoint: .bottom
+                                            )
+                                        )
+                                    RoundedArrowShape(direction: .down)
+                                        .stroke(Color(red: 0.18, green: 0.10, blue: 0.03).opacity(0.85), lineWidth: 2.0)
+                                }
+                                .frame(width: 36, height: 28)
+                            }
+                            .buttonStyle(ScalePressButtonStyle())
+                        }
+
+                        // Main Yellow Fire Button
+                        Button {
+                            controller.fire()
+                        } label: {
+                            ZStack {
                                 Circle()
-                                    .stroke(Color(red: 0.18, green: 0.10, blue: 0.03).opacity(0.88), lineWidth: 2.2)
-                            )
-                            .frame(width: 54, height: 54)
-                            .shadow(color: Color.black.opacity(0.35), radius: 2, x: 0, y: 2)
+                                    .fill(
+                                        LinearGradient(
+                                            colors: [
+                                                Color(red: 1.0, green: 0.84, blue: 0.34).opacity(0.82),
+                                                Color(red: 0.90, green: 0.60, blue: 0.14).opacity(0.82)
+                                            ],
+                                            startPoint: .top,
+                                            endPoint: .bottom
+                                        )
+                                    )
+                                    .overlay(
+                                        Circle()
+                                            .stroke(Color(red: 0.20, green: 0.10, blue: 0.03).opacity(0.90), lineWidth: 2.4)
+                                    )
+
+                                Image(systemName: "scope")
+                                    .font(.system(size: 22, weight: .black))
+                                    .foregroundColor(Color(red: 0.28, green: 0.12, blue: 0.03))
+                            }
+                            .frame(width: 58, height: 58)
+                            .shadow(color: Color.black.opacity(0.35), radius: 3, x: 0, y: 2)
+                        }
+                        .buttonStyle(ScalePressButtonStyle())
                     }
-                    .buttonStyle(ScalePressButtonStyle())
                 }
-                .padding(.horizontal, 32)
-                .padding(.bottom, 18)
+                .padding(.horizontal, 28)
+                .padding(.bottom, 16)
             }
         }
         .onAppear {
