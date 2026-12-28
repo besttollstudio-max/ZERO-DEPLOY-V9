@@ -2,21 +2,21 @@ import Foundation
 import SwiftUI
 
 enum HairStyle: String, CaseIterable, Identifiable {
-    case green
-    case yellow
-    case red
-    case blue
+    case teal
     case black
+    case orange
+    case green
+    case sky
 
     var id: String { rawValue }
 
     var displayName: String {
         switch self {
-        case .green:  return "Tóc lá cây"
-        case .yellow: return "Tóc vàng"
-        case .red:    return "Tóc đỏ"
-        case .blue:   return "Tóc xanh dương"
+        case .teal:   return "Tóc xanh"
         case .black:  return "Tóc đen"
+        case .orange: return "Tóc cam"
+        case .green:  return "Tóc lá cây"
+        case .sky:    return "Tóc xanh da"
         }
     }
 
@@ -36,12 +36,9 @@ enum CharacterClass: String, CaseIterable, Identifiable {
 
     var assetKey: String { rawValue.lowercased() }
 
-    var legBackAssetName: String  { "chibi_leg_back_\(assetKey)" }
-    var legFrontAssetName: String { "chibi_leg_front_\(assetKey)" }
-
-    func upperBodyAssetName(for weapon: WeaponType) -> String {
-        return "chibi_upper_\(assetKey)_\(weapon.rawValue.lowercased())"
-    }
+    var torsoAssetName: String    { "chibi_torso_\(assetKey)" }
+    var legLeftAssetName: String  { "chibi_leg_left_\(assetKey)" }
+    var legRightAssetName: String { "chibi_leg_right_\(assetKey)" }
 
     var bonusHP: Int     { self == .swat  ? 400 : 0 }
     var bonusArmor: Int  { self == .sas   ? 20  : 0 }
@@ -51,11 +48,15 @@ enum CharacterClass: String, CaseIterable, Identifiable {
 }
 
 enum WeaponType: String, CaseIterable, Identifiable {
+    case at   = "AT"
     case k98  = "K98"
     case mg42 = "MG42"
-    case at   = "AT"
 
     var id: String { rawValue }
+
+    var assetName: String {
+        return "gun_\(rawValue.lowercased())"
+    }
 
     var bulletCount: Int {
         switch self {
@@ -93,8 +94,8 @@ struct CharacterStats {
 
 final class GameConfigStore: ObservableObject {
     @Published var characterName: String = ""
-    @Published var hair: HairStyle = .yellow
-    @Published var characterClass: CharacterClass = .cyber
+    @Published var hair: HairStyle = .teal
+    @Published var characterClass: CharacterClass = .delta
     @Published var weapon: WeaponType = .at
     @Published var isInLobby: Bool = false
 

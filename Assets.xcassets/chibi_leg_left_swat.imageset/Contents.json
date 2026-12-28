@@ -1,0 +1,13 @@
+{
+  "images" : [
+    {
+      "filename" : "chibi_leg_left_swat.png",
+      "idiom" : "universal",
+      "scale" : "2x"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}

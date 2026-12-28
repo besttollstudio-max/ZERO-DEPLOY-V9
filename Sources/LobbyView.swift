@@ -31,7 +31,7 @@ final class LobbyController: ObservableObject {
     }
 
     func triggerInteract() {
-        scene.triggerInteractPulse()
+        scene.triggerInteractAction()
     }
 }
 
@@ -51,23 +51,55 @@ struct LobbySKView: UIViewRepresentable {
     func updateUIView(_ uiView: SKView, context: Context) {}
 }
 
-/// Original Mobi Army 3 style Left/Right arrow buttons (supports press-hold & thumb-glide).
+/// Custom rounded triangle shape matching the exact original Mobi Army 3 Left/Right lobby controls!
+struct RoundedArrowShape: Shape {
+    let pointingLeft: Bool
+
+    func path(in rect: CGRect) -> Path {
+        let w = rect.width
+        let h = rect.height
+        let r: CGFloat = 9.0
+        let tip: CGPoint
+        let topCorner: CGPoint
+        let botCorner: CGPoint
+
+        if pointingLeft {
+            tip = CGPoint(x: 2, y: h * 0.5)
+            topCorner = CGPoint(x: w - 2, y: 2)
+            botCorner = CGPoint(x: w - 2, y: h - 2)
+        } else {
+            tip = CGPoint(x: w - 2, y: h * 0.5)
+            topCorner = CGPoint(x: 2, y: 2)
+            botCorner = CGPoint(x: 2, y: h - 2)
+        }
+
+        var path = Path()
+        let midBase = CGPoint(x: (topCorner.x + botCorner.x) * 0.5, y: (topCorner.y + botCorner.y) * 0.5)
+        path.move(to: midBase)
+        path.addArc(tangent1End: topCorner, tangent2End: tip, radius: r)
+        path.addArc(tangent1End: tip, tangent2End: botCorner, radius: r)
+        path.addArc(tangent1End: botCorner, tangent2End: topCorner, radius: r)
+        path.closeSubpath()
+        return path
+    }
+}
+
 struct DirectionalPadView: View {
     let activeDirection: Int
     let onDirectionChange: (Int) -> Void
 
-    private let buttonW: CGFloat = 52
-    private let buttonH: CGFloat = 58
-    private let gap: CGFloat = 18
+    private let arrowW: CGFloat = 48
+    private let arrowH: CGFloat = 58
+    private let gap: CGFloat = 22
 
     var body: some View {
-        let totalWidth = buttonW * 2 + gap
+        let totalWidth = arrowW * 2 + gap
 
         HStack(spacing: gap) {
-            arrowButton(pointingLeft: true, isActive: activeDirection == -1)
-            arrowButton(pointingLeft: false, isActive: activeDirection == 1)
+            arrowItem(pointingLeft: true, isActive: activeDirection == -1)
+            arrowItem(pointingLeft: false, isActive: activeDirection == 1)
         }
-        .frame(width: totalWidth, height: buttonH)
+        .frame(width: totalWidth, height: arrowH)
         .contentShape(Rectangle())
         .gesture(
             DragGesture(minimumDistance: 0)
@@ -85,31 +117,25 @@ struct DirectionalPadView: View {
         )
     }
 
-    private func arrowButton(pointingLeft: Bool, isActive: Bool) -> some View {
+    private func arrowItem(pointingLeft: Bool, isActive: Bool) -> some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
+            RoundedArrowShape(pointingLeft: pointingLeft)
                 .fill(
                     LinearGradient(
                         colors: isActive
-                            ? [Color(red: 1.0, green: 0.92, blue: 0.46), Color(red: 0.98, green: 0.72, blue: 0.16)]
-                            : [Color(red: 0.96, green: 0.80, blue: 0.30).opacity(0.62), Color(red: 0.86, green: 0.62, blue: 0.14).opacity(0.62)],
+                            ? [Color(red: 1.0, green: 0.96, blue: 0.62), Color(red: 0.98, green: 0.78, blue: 0.22)]
+                            : [Color(red: 0.94, green: 0.78, blue: 0.30).opacity(0.68), Color(red: 0.82, green: 0.60, blue: 0.16).opacity(0.68)],
                         startPoint: .top,
                         endPoint: .bottom
                     )
                 )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .stroke(Color(red: 0.22, green: 0.12, blue: 0.04).opacity(0.85), lineWidth: 2.2)
-                )
-
-            Image(systemName: pointingLeft ? "arrowtriangle.left.fill" : "arrowtriangle.right.fill")
-                .font(.system(size: 22, weight: .black))
-                .foregroundColor(Color(red: 0.26, green: 0.13, blue: 0.04).opacity(isActive ? 1.0 : 0.85))
+            RoundedArrowShape(pointingLeft: pointingLeft)
+                .stroke(Color(red: 0.18, green: 0.10, blue: 0.03).opacity(0.88), lineWidth: 2.2)
         }
-        .frame(width: buttonW, height: buttonH)
+        .frame(width: arrowW, height: arrowH)
         .scaleEffect(isActive ? 0.93 : 1.0)
-        .shadow(color: isActive ? Color.yellow.opacity(0.35) : Color.black.opacity(0.3), radius: isActive ? 6 : 2, x: 0, y: 2)
-        .animation(.easeOut(duration: 0.08), value: isActive)
+        .shadow(color: isActive ? Color.yellow.opacity(0.55) : Color.black.opacity(0.35), radius: isActive ? 8 : 2, x: 0, y: 2)
+        .animation(.easeOut(duration: 0.07), value: isActive)
     }
 }
 
@@ -169,6 +195,7 @@ struct LobbyView: View {
 
                 Spacer()
 
+                // Controls sit cleanly INSIDE the elevated dark grey brick floor band!
                 HStack(alignment: .bottom) {
                     DirectionalPadView(activeDirection: controller.activeDirection) { dir in
                         controller.setDirection(dir)
@@ -176,7 +203,6 @@ struct LobbyView: View {
 
                     Spacer()
 
-                    // Plain translucent yellow interact circle matching original lobby (no jump!)
                     Button {
                         controller.triggerInteract()
                     } label: {
@@ -184,8 +210,8 @@ struct LobbyView: View {
                             .fill(
                                 LinearGradient(
                                     colors: [
-                                        Color(red: 0.96, green: 0.80, blue: 0.30).opacity(0.62),
-                                        Color(red: 0.86, green: 0.62, blue: 0.14).opacity(0.62)
+                                        Color(red: 0.94, green: 0.78, blue: 0.30).opacity(0.68),
+                                        Color(red: 0.82, green: 0.60, blue: 0.16).opacity(0.68)
                                     ],
                                     startPoint: .top,
                                     endPoint: .bottom
@@ -193,15 +219,15 @@ struct LobbyView: View {
                             )
                             .overlay(
                                 Circle()
-                                    .stroke(Color(red: 0.22, green: 0.12, blue: 0.04).opacity(0.85), lineWidth: 2.2)
+                                    .stroke(Color(red: 0.18, green: 0.10, blue: 0.03).opacity(0.88), lineWidth: 2.2)
                             )
                             .frame(width: 54, height: 54)
-                            .shadow(color: Color.black.opacity(0.3), radius: 2, x: 0, y: 2)
+                            .shadow(color: Color.black.opacity(0.35), radius: 2, x: 0, y: 2)
                     }
                     .buttonStyle(ScalePressButtonStyle())
                 }
-                .padding(.horizontal, 26)
-                .padding(.bottom, 16)
+                .padding(.horizontal, 32)
+                .padding(.bottom, 18)
             }
         }
         .onAppear {

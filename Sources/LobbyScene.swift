@@ -1,6 +1,8 @@
 import SpriteKit
 
-/// Strictly grounded horizontal 60 FPS test lobby (no jumping, authentic Mobi Army 3 walk logic).
+/// Authentic Mobi Army 3 style horizontal test lobby:
+/// - Elevated 3-row stone-block sidewalk (~27% of screen height) so character stands cleanly ABOVE controls
+/// - Crisp constant-speed arcade run (~265 pt/s) matching the original lobby video, instant stop, zero jumping!
 final class LobbyScene: SKScene {
     var moveDirection: CGFloat = 0 // -1 left, 0 stop, +1 right
     var onHUDUpdate: ((Int, String) -> Void)?
@@ -10,10 +12,11 @@ final class LobbyScene: SKScene {
     private let playerNode = ChibiCharacterNode()
 
     private let worldWidth: CGFloat = 2400
-    private let floorTopY: CGFloat = 68
-    private let maxRunSpeed: CGFloat = 225
-    private let acceleration: CGFloat = 1900
-    private let deceleration: CGFloat = 2250
+    // Elevated stone-block floor height matching original lobby (~27% of 390pt iPhone landscape = 106pt!)
+    private let floorTopY: CGFloat = 106
+    private let maxRunSpeed: CGFloat = 265
+    private let acceleration: CGFloat = 3400
+    private let deceleration: CGFloat = 3800
 
     private var velocityX: CGFloat = 0
     private var lastUpdateTime: TimeInterval = 0
@@ -22,13 +25,13 @@ final class LobbyScene: SKScene {
     private var fpsFrames: Int = 0
     private var currentFPS: Int = 60
 
-    private var currentHair: HairStyle = .yellow
-    private var currentClass: CharacterClass = .cyber
+    private var currentHair: HairStyle = .teal
+    private var currentClass: CharacterClass = .delta
     private var currentWeapon: WeaponType = .at
     private var currentName: String = "Chiến Binh"
 
     override func didMove(to view: SKView) {
-        backgroundColor = UIColor(red: 0.05, green: 0.08, blue: 0.22, alpha: 1.0)
+        backgroundColor = UIColor(red: 0.06, green: 0.09, blue: 0.24, alpha: 1.0)
         scaleMode = .resizeFill
 
         if worldNode.parent == nil {
@@ -50,13 +53,17 @@ final class LobbyScene: SKScene {
         playerNode.setNameVisible(true, text: name)
     }
 
-    func triggerInteractPulse() {
-        playerNode.triggerReadyNudge()
+    /// Tapping the bottom-right yellow interact button performs the authentic standing gun-raise pose (no jump!).
+    func triggerInteractAction() {
+        if abs(velocityX) < 10 {
+            playerNode.triggerGunRaise(withSmallHop: false)
+        }
     }
 
     private func buildEnvironment() {
+        // Simple clean starry night sky (no heavy city)
         let skyRect = SKSpriteNode(
-            color: UIColor(red: 0.07, green: 0.11, blue: 0.28, alpha: 1.0),
+            color: UIColor(red: 0.08, green: 0.11, blue: 0.27, alpha: 1.0),
             size: CGSize(width: worldWidth + 600, height: 800)
         )
         skyRect.position = CGPoint(x: worldWidth / 2, y: 400)
@@ -64,16 +71,16 @@ final class LobbyScene: SKScene {
         worldNode.addChild(skyRect)
 
         let horizon = SKSpriteNode(
-            color: UIColor(red: 0.16, green: 0.22, blue: 0.44, alpha: 0.55),
-            size: CGSize(width: worldWidth + 600, height: 110)
+            color: UIColor(red: 0.17, green: 0.22, blue: 0.42, alpha: 0.55),
+            size: CGSize(width: worldWidth + 600, height: 115)
         )
-        horizon.position = CGPoint(x: worldWidth / 2, y: floorTopY + 55)
+        horizon.position = CGPoint(x: worldWidth / 2, y: floorTopY + 58)
         horizon.zPosition = -18
         worldNode.addChild(horizon)
 
-        for i in 0..<48 {
+        for i in 0..<52 {
             let sx = CGFloat((i * 197 + 43) % Int(worldWidth))
-            let sy = floorTopY + 90 + CGFloat((i * 89 + 31) % 280)
+            let sy = floorTopY + 75 + CGFloat((i * 89 + 31) % 240)
             let radius: CGFloat = (i % 3 == 0) ? 1.7 : 1.0
             let star = SKShapeNode(circleOfRadius: radius)
             star.fillColor = UIColor.white.withAlphaComponent(i % 2 == 0 ? 0.65 : 0.35)
@@ -83,83 +90,121 @@ final class LobbyScene: SKScene {
             worldNode.addChild(star)
         }
 
-        // Clean stone-tile horizontal sidewalk matching original lobby proportions
+        // Authentic 3-row dark grey-blue stone brick sidewalk matching original lobby video!
         let floorBase = SKSpriteNode(
-            color: UIColor(red: 0.17, green: 0.20, blue: 0.28, alpha: 1.0),
+            color: UIColor(red: 0.16, green: 0.19, blue: 0.27, alpha: 1.0),
             size: CGSize(width: worldWidth, height: floorTopY)
         )
         floorBase.anchorPoint = CGPoint(x: 0, y: 0)
         floorBase.position = CGPoint(x: 0, y: 0)
-        floorBase.zPosition = -5
+        floorBase.zPosition = -6
         worldNode.addChild(floorBase)
 
-        let curb = SKSpriteNode(
-            color: UIColor(red: 0.36, green: 0.42, blue: 0.54, alpha: 1.0),
-            size: CGSize(width: worldWidth, height: 6)
+        // Bright upper curb strip where characters stand
+        let curbTop = SKSpriteNode(
+            color: UIColor(red: 0.42, green: 0.48, blue: 0.60, alpha: 1.0),
+            size: CGSize(width: worldWidth, height: 8)
         )
-        curb.anchorPoint = CGPoint(x: 0, y: 1)
-        curb.position = CGPoint(x: 0, y: floorTopY)
-        curb.zPosition = -4
-        worldNode.addChild(curb)
+        curbTop.anchorPoint = CGPoint(x: 0, y: 1)
+        curbTop.position = CGPoint(x: 0, y: floorTopY)
+        curbTop.zPosition = -4
+        worldNode.addChild(curbTop)
 
-        let curbBorder = SKSpriteNode(
-            color: UIColor(red: 0.08, green: 0.10, blue: 0.15, alpha: 1.0),
+        let curbEdgeDark = SKSpriteNode(
+            color: UIColor(red: 0.08, green: 0.10, blue: 0.16, alpha: 1.0),
             size: CGSize(width: worldWidth, height: 2)
         )
-        curbBorder.anchorPoint = CGPoint(x: 0, y: 1)
-        curbBorder.position = CGPoint(x: 0, y: floorTopY + 1)
-        curbBorder.zPosition = -3
-        worldNode.addChild(curbBorder)
+        curbEdgeDark.anchorPoint = CGPoint(x: 0, y: 1)
+        curbEdgeDark.position = CGPoint(x: 0, y: floorTopY + 1)
+        curbEdgeDark.zPosition = -3
+        worldNode.addChild(curbEdgeDark)
 
-        let tileW: CGFloat = 46
-        let tileCount = Int(worldWidth / tileW)
-        for i in 0..<tileCount {
-            let x = CGFloat(i) * tileW
-            let seam = SKSpriteNode(
-                color: UIColor(red: 0.10, green: 0.12, blue: 0.18, alpha: 0.78),
-                size: CGSize(width: 2, height: floorTopY - 6)
+        // Horizontal mortar rows dividing the thick sidewalk into 3 brick courses
+        let rowYs: [CGFloat] = [floorTopY - 8, floorTopY - 38, floorTopY - 70]
+        for ry in rowYs {
+            let line = SKSpriteNode(
+                color: UIColor(red: 0.09, green: 0.11, blue: 0.17, alpha: 0.85),
+                size: CGSize(width: worldWidth, height: 2)
             )
-            seam.anchorPoint = CGPoint(x: 0.5, y: 0)
-            seam.position = CGPoint(x: x, y: 0)
-            seam.zPosition = -4
-            worldNode.addChild(seam)
+            line.anchorPoint = CGPoint(x: 0, y: 0.5)
+            line.position = CGPoint(x: 0, y: ry)
+            line.zPosition = -4
+            worldNode.addChild(line)
+        }
 
-            if i % 5 == 0 {
-                let post = SKSpriteNode(
-                    color: UIColor(red: 0.28, green: 0.34, blue: 0.46, alpha: 0.52),
-                    size: CGSize(width: 3, height: 22)
+        // Staggered vertical stone brick seams (gives unmistakable speed sensation when running!)
+        let brickW: CGFloat = 52
+        let brickCount = Int(worldWidth / brickW) + 1
+        for i in 0..<brickCount {
+            let baseX = CGFloat(i) * brickW
+
+            // Row 1 seams (top course)
+            let s1 = SKSpriteNode(
+                color: UIColor(red: 0.09, green: 0.11, blue: 0.17, alpha: 0.80),
+                size: CGSize(width: 2, height: 30)
+            )
+            s1.position = CGPoint(x: baseX, y: floorTopY - 23)
+            s1.zPosition = -4
+            worldNode.addChild(s1)
+
+            // Row 2 seams (staggered by half brick)
+            let s2 = SKSpriteNode(
+                color: UIColor(red: 0.09, green: 0.11, blue: 0.17, alpha: 0.80),
+                size: CGSize(width: 2, height: 32)
+            )
+            s2.position = CGPoint(x: baseX + brickW * 0.5, y: floorTopY - 54)
+            s2.zPosition = -4
+            worldNode.addChild(s2)
+
+            // Row 3 seams (bottom course)
+            let s3 = SKSpriteNode(
+                color: UIColor(red: 0.09, green: 0.11, blue: 0.17, alpha: 0.80),
+                size: CGSize(width: 2, height: 36)
+            )
+            s3.position = CGPoint(x: baseX, y: floorTopY - 88)
+            s3.zPosition = -4
+            worldNode.addChild(s3)
+
+            // Subtle stone highlight block on alternate bricks
+            if i % 2 == 0 {
+                let hi = SKSpriteNode(
+                    color: UIColor(red: 0.22, green: 0.26, blue: 0.36, alpha: 0.50),
+                    size: CGSize(width: brickW - 8, height: 22)
                 )
-                post.anchorPoint = CGPoint(x: 0.5, y: 0)
-                post.position = CGPoint(x: x, y: floorTopY)
-                post.zPosition = -6
-                worldNode.addChild(post)
+                hi.position = CGPoint(x: baseX + brickW * 0.5, y: floorTopY - 23)
+                hi.zPosition = -5
+                worldNode.addChild(hi)
+            }
 
+            // Distance marker every 5 bricks
+            if i % 5 == 0 {
                 let mark = SKLabelNode(fontNamed: "Menlo-Bold")
-                mark.text = "\(Int(x))m"
+                mark.text = "\(Int(baseX))m"
                 mark.fontSize = 8
-                mark.fontColor = UIColor.white.withAlphaComponent(0.35)
-                mark.position = CGPoint(x: x, y: floorTopY - 22)
+                mark.fontColor = UIColor.white.withAlphaComponent(0.32)
+                mark.position = CGPoint(x: baseX, y: floorTopY - 26)
                 mark.zPosition = -3
                 worldNode.addChild(mark)
             }
         }
 
-        // Map boundary bollards
+        // Left & right boundary markers
         for bx in [CGFloat(32), worldWidth - 32] {
-            let barrier = SKShapeNode(rectOf: CGSize(width: 10, height: 36), cornerRadius: 3)
+            let barrier = SKShapeNode(rectOf: CGSize(width: 10, height: 38), cornerRadius: 3)
             barrier.fillColor = UIColor(red: 0.96, green: 0.74, blue: 0.22, alpha: 0.9)
             barrier.strokeColor = UIColor(red: 0.16, green: 0.10, blue: 0.04, alpha: 1.0)
             barrier.lineWidth = 2
-            barrier.position = CGPoint(x: bx, y: floorTopY + 18)
+            barrier.position = CGPoint(x: bx, y: floorTopY + 19)
             barrier.zPosition = -2
             worldNode.addChild(barrier)
         }
     }
 
     private func setupPlayer() {
-        // Authentic compact lobby scale (~49pt tall -> ~1/7 of landscape height!)
-        playerNode.setScale(0.54)
-        playerNode.position = CGPoint(x: worldWidth * 0.5, y: floorTopY)
+        // Authentic Mobi Army 3 lobby proportion (~55pt tall, standing boldly ON TOP of curb!)
+        playerNode.setScale(0.56)
+        playerNode.allowAutoIdleFlourish = false
+        playerNode.position = CGPoint(x: worldWidth * 0.5, y: floorTopY - 2)
         playerNode.zPosition = 10
         playerNode.applyAppearance(hair: currentHair, characterClass: currentClass, weapon: currentWeapon)
         playerNode.setNameVisible(true, text: currentName)
@@ -175,16 +220,16 @@ final class LobbyScene: SKScene {
     private func spawnDustPuff(at pos: CGPoint) {
         let radius = CGFloat.random(in: 2.0...3.4)
         let puff = SKShapeNode(circleOfRadius: radius)
-        puff.fillColor = UIColor(white: 0.88, alpha: 0.36)
+        puff.fillColor = UIColor(white: 0.90, alpha: 0.36)
         puff.strokeColor = .clear
         puff.position = CGPoint(x: pos.x + CGFloat.random(in: -2...2), y: pos.y + CGFloat.random(in: 0...2))
         puff.zPosition = 5
         worldNode.addChild(puff)
 
-        let driftX = -moveDirection * CGFloat.random(in: 6...14)
-        let move = SKAction.moveBy(x: driftX, y: CGFloat.random(in: 5...11), duration: 0.22)
-        let fade = SKAction.fadeOut(withDuration: 0.22)
-        let grow = SKAction.scale(to: 1.4, duration: 0.22)
+        let driftX = -moveDirection * CGFloat.random(in: 7...15)
+        let move = SKAction.moveBy(x: driftX, y: CGFloat.random(in: 4...10), duration: 0.20)
+        let fade = SKAction.fadeOut(withDuration: 0.20)
+        let grow = SKAction.scale(to: 1.4, duration: 0.20)
         puff.run(SKAction.sequence([SKAction.group([move, fade, grow]), SKAction.removeFromParent()]))
     }
 
@@ -197,7 +242,7 @@ final class LobbyScene: SKScene {
         let dt: CGFloat = (lastUpdateTime == 0) ? (1.0 / 60.0) : CGFloat(min(currentTime - lastUpdateTime, 1.0 / 20.0))
         lastUpdateTime = currentTime
 
-        // Smooth horizontal acceleration & crisp stopping (strictly grounded)
+        // Crisp snappy start & clean instant stop (zero slippery sliding!)
         if moveDirection != 0 {
             let targetV = moveDirection * maxRunSpeed
             let delta = targetV - velocityX
@@ -218,8 +263,8 @@ final class LobbyScene: SKScene {
         }
 
         var nextX = playerNode.position.x + velocityX * dt
-        let minX: CGFloat = 52
-        let maxX: CGFloat = worldWidth - 52
+        let minX: CGFloat = 54
+        let maxX: CGFloat = worldWidth - 54
         if nextX < minX {
             nextX = minX
             velocityX = 0
@@ -228,28 +273,27 @@ final class LobbyScene: SKScene {
             velocityX = 0
         }
 
-        // Character always remains grounded on floorTopY
-        playerNode.position = CGPoint(x: nextX, y: floorTopY)
+        playerNode.position = CGPoint(x: nextX, y: floorTopY - 2)
 
         if abs(velocityX) > maxRunSpeed * 0.65 {
             dustCooldown -= dt
             if dustCooldown <= 0 {
-                let behindX = nextX - (velocityX > 0 ? 11 : -11)
-                spawnDustPuff(at: CGPoint(x: behindX, y: floorTopY + 1))
-                dustCooldown = 0.18
+                let behindX = nextX - (velocityX > 0 ? 12 : -12)
+                spawnDustPuff(at: CGPoint(x: behindX, y: floorTopY))
+                dustCooldown = 0.16
             }
         } else {
-            dustCooldown = 0.05
+            dustCooldown = 0.04
         }
 
         playerNode.updateAnimation(dt: dt, horizontalSpeed: velocityX, maxSpeed: maxRunSpeed)
 
-        // Smooth lerped camera with gentle look-ahead & edge lock
+        // Smooth camera tracking with edge clamping
         let halfW = max(180, size.width * 0.5)
-        let lookAhead: CGFloat = (velocityX / maxRunSpeed) * 24.0
+        let lookAhead: CGFloat = (velocityX / maxRunSpeed) * 22.0
         let rawTargetX = playerNode.position.x + lookAhead
         let clampedTargetX = min(max(rawTargetX, halfW), max(halfW, worldWidth - halfW))
-        let smoothFactor = min(1.0, dt * 8.5)
+        let smoothFactor = min(1.0, dt * 9.5)
         cameraNode.position.x += (clampedTargetX - cameraNode.position.x) * smoothFactor
         cameraNode.position.y = size.height * 0.5
 

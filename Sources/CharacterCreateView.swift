@@ -10,8 +10,9 @@ final class PreviewChibiScene: SKScene {
         scaleMode = .resizeFill
         if characterNode.parent == nil {
             characterNode.setNameVisible(false)
-            // Compact original Mobi Army 3 scale (~55pt tall inside blue panel)
-            characterNode.setScale(0.62)
+            characterNode.allowAutoIdleFlourish = true
+            // Crisp original Mobi Army 3 proportion inside blue panel (~57pt tall)
+            characterNode.setScale(0.58)
             addChild(characterNode)
         }
         recenterCharacter()
@@ -23,17 +24,17 @@ final class PreviewChibiScene: SKScene {
     }
 
     private func recenterCharacter() {
-        characterNode.position = CGPoint(x: size.width * 0.42, y: max(12, size.height * 0.14))
+        characterNode.position = CGPoint(x: size.width * 0.44, y: max(12, size.height * 0.14))
     }
 
-    func updateCharacter(hair: HairStyle, characterClass: CharacterClass, weapon: WeaponType, nudge: Bool) {
-        characterNode.applyAppearance(hair: hair, characterClass: characterClass, weapon: weapon, triggerNudge: nudge)
+    func updateCharacter(hair: HairStyle, characterClass: CharacterClass, weapon: WeaponType, flourish: Bool) {
+        characterNode.applyAppearance(hair: hair, characterClass: characterClass, weapon: weapon, triggerFlourish: flourish)
     }
 
     override func update(_ currentTime: TimeInterval) {
         let dt: CGFloat = (lastUpdateTime == 0) ? (1.0 / 60.0) : CGFloat(min(currentTime - lastUpdateTime, 0.05))
         lastUpdateTime = currentTime
-        characterNode.updateAnimation(dt: dt, horizontalSpeed: 0, maxSpeed: 225)
+        characterNode.updateAnimation(dt: dt, horizontalSpeed: 0, maxSpeed: 265)
     }
 }
 
@@ -43,7 +44,7 @@ struct ChibiPreviewSKView: UIViewRepresentable {
     let weapon: WeaponType
 
     final class Coordinator {
-        let scene = PreviewChibiScene(size: CGSize(width: 130, height: 86))
+        let scene = PreviewChibiScene(size: CGSize(width: 136, height: 88))
         var lastSignature: String = ""
     }
 
@@ -58,7 +59,7 @@ struct ChibiPreviewSKView: UIViewRepresentable {
         skView.presentScene(context.coordinator.scene)
         let sig = "\(hair.rawValue)_\(characterClass.rawValue)_\(weapon.rawValue)"
         context.coordinator.lastSignature = sig
-        context.coordinator.scene.updateCharacter(hair: hair, characterClass: characterClass, weapon: weapon, nudge: false)
+        context.coordinator.scene.updateCharacter(hair: hair, characterClass: characterClass, weapon: weapon, flourish: false)
         return skView
     }
 
@@ -66,7 +67,7 @@ struct ChibiPreviewSKView: UIViewRepresentable {
         let sig = "\(hair.rawValue)_\(characterClass.rawValue)_\(weapon.rawValue)"
         if context.coordinator.lastSignature != sig {
             context.coordinator.lastSignature = sig
-            context.coordinator.scene.updateCharacter(hair: hair, characterClass: characterClass, weapon: weapon, nudge: true)
+            context.coordinator.scene.updateCharacter(hair: hair, characterClass: characterClass, weapon: weapon, flourish: true)
         }
     }
 }
@@ -207,8 +208,8 @@ struct CharacterCreateView: View {
                     HStack {
                         GameBackButton {
                             store.characterName = ""
-                            store.hair = .yellow
-                            store.characterClass = .cyber
+                            store.hair = .teal
+                            store.characterClass = .delta
                             store.weapon = .at
                             withAnimation(.easeInOut(duration: 0.2)) {
                                 resetToast = true
@@ -288,7 +289,7 @@ struct CharacterCreateView: View {
                                     characterClass: store.characterClass,
                                     weapon: store.weapon
                                 )
-                                .frame(height: compactHeight ? 74 : 84)
+                                .frame(height: compactHeight ? 76 : 86)
                             }
                             .frame(maxWidth: .infinity)
 
