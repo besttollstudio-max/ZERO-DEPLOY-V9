@@ -30,8 +30,8 @@ final class LobbyController: ObservableObject {
         }
     }
 
-    func triggerAction() {
-        scene.triggerJumpAction()
+    func triggerInteract() {
+        scene.triggerInteractPulse()
     }
 }
 
@@ -51,21 +51,23 @@ struct LobbySKView: UIViewRepresentable {
     func updateUIView(_ uiView: SKView, context: Context) {}
 }
 
+/// Original Mobi Army 3 style Left/Right arrow buttons (supports press-hold & thumb-glide).
 struct DirectionalPadView: View {
     let activeDirection: Int
     let onDirectionChange: (Int) -> Void
 
-    private let buttonSize: CGFloat = 54
-    private let gap: CGFloat = 12
+    private let buttonW: CGFloat = 52
+    private let buttonH: CGFloat = 58
+    private let gap: CGFloat = 18
 
     var body: some View {
-        let totalWidth = buttonSize * 2 + gap
+        let totalWidth = buttonW * 2 + gap
 
         HStack(spacing: gap) {
-            arrowCircle(systemName: "arrowtriangle.left.fill", isActive: activeDirection == -1)
-            arrowCircle(systemName: "arrowtriangle.right.fill", isActive: activeDirection == 1)
+            arrowButton(pointingLeft: true, isActive: activeDirection == -1)
+            arrowButton(pointingLeft: false, isActive: activeDirection == 1)
         }
-        .frame(width: totalWidth, height: buttonSize)
+        .frame(width: totalWidth, height: buttonH)
         .contentShape(Rectangle())
         .gesture(
             DragGesture(minimumDistance: 0)
@@ -83,30 +85,30 @@ struct DirectionalPadView: View {
         )
     }
 
-    private func arrowCircle(systemName: String, isActive: Bool) -> some View {
+    private func arrowButton(pointingLeft: Bool, isActive: Bool) -> some View {
         ZStack {
-            Circle()
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .fill(
                     LinearGradient(
                         colors: isActive
-                            ? [Color(red: 1.0, green: 0.90, blue: 0.45), Color(red: 0.98, green: 0.68, blue: 0.14)]
-                            : [Color(red: 1.0, green: 0.82, blue: 0.30).opacity(0.92), Color(red: 0.92, green: 0.60, blue: 0.12).opacity(0.92)],
+                            ? [Color(red: 1.0, green: 0.92, blue: 0.46), Color(red: 0.98, green: 0.72, blue: 0.16)]
+                            : [Color(red: 0.96, green: 0.80, blue: 0.30).opacity(0.62), Color(red: 0.86, green: 0.62, blue: 0.14).opacity(0.62)],
                         startPoint: .top,
                         endPoint: .bottom
                     )
                 )
                 .overlay(
-                    Circle()
-                        .stroke(Color(red: 0.28, green: 0.14, blue: 0.04), lineWidth: 2.4)
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .stroke(Color(red: 0.22, green: 0.12, blue: 0.04).opacity(0.85), lineWidth: 2.2)
                 )
 
-            Image(systemName: systemName)
-                .font(.system(size: 20, weight: .black))
-                .foregroundColor(Color(red: 0.26, green: 0.11, blue: 0.03))
+            Image(systemName: pointingLeft ? "arrowtriangle.left.fill" : "arrowtriangle.right.fill")
+                .font(.system(size: 22, weight: .black))
+                .foregroundColor(Color(red: 0.26, green: 0.13, blue: 0.04).opacity(isActive ? 1.0 : 0.85))
         }
-        .frame(width: buttonSize, height: buttonSize)
-        .scaleEffect(isActive ? 0.92 : 1.0)
-        .shadow(color: Color.black.opacity(0.35), radius: 3, x: 0, y: 2)
+        .frame(width: buttonW, height: buttonH)
+        .scaleEffect(isActive ? 0.93 : 1.0)
+        .shadow(color: isActive ? Color.yellow.opacity(0.35) : Color.black.opacity(0.3), radius: isActive ? 6 : 2, x: 0, y: 2)
         .animation(.easeOut(duration: 0.08), value: isActive)
     }
 }
@@ -174,36 +176,31 @@ struct LobbyView: View {
 
                     Spacer()
 
+                    // Plain translucent yellow interact circle matching original lobby (no jump!)
                     Button {
-                        controller.triggerAction()
+                        controller.triggerInteract()
                     } label: {
-                        ZStack {
-                            Circle()
-                                .fill(
-                                    LinearGradient(
-                                        colors: [
-                                            Color(red: 1.0, green: 0.84, blue: 0.34),
-                                            Color(red: 0.93, green: 0.62, blue: 0.12)
-                                        ],
-                                        startPoint: .top,
-                                        endPoint: .bottom
-                                    )
+                        Circle()
+                            .fill(
+                                LinearGradient(
+                                    colors: [
+                                        Color(red: 0.96, green: 0.80, blue: 0.30).opacity(0.62),
+                                        Color(red: 0.86, green: 0.62, blue: 0.14).opacity(0.62)
+                                    ],
+                                    startPoint: .top,
+                                    endPoint: .bottom
                                 )
-                                .overlay(
-                                    Circle()
-                                        .stroke(Color(red: 0.28, green: 0.14, blue: 0.04), lineWidth: 2.4)
-                                )
-
-                            Image(systemName: "arrow.up")
-                                .font(.system(size: 20, weight: .black))
-                                .foregroundColor(Color(red: 0.26, green: 0.11, blue: 0.03))
-                        }
-                        .frame(width: 56, height: 56)
-                        .shadow(color: Color.black.opacity(0.35), radius: 3, x: 0, y: 2)
+                            )
+                            .overlay(
+                                Circle()
+                                    .stroke(Color(red: 0.22, green: 0.12, blue: 0.04).opacity(0.85), lineWidth: 2.2)
+                            )
+                            .frame(width: 54, height: 54)
+                            .shadow(color: Color.black.opacity(0.3), radius: 2, x: 0, y: 2)
                     }
                     .buttonStyle(ScalePressButtonStyle())
                 }
-                .padding(.horizontal, 24)
+                .padding(.horizontal, 26)
                 .padding(.bottom, 16)
             }
         }

@@ -10,8 +10,8 @@ final class PreviewChibiScene: SKScene {
         scaleMode = .resizeFill
         if characterNode.parent == nil {
             characterNode.setNameVisible(false)
-            // Compact original Mobi Army 3 proportion (~53pt tall inside panel)
-            characterNode.setScale(0.48)
+            // Compact original Mobi Army 3 scale (~55pt tall inside blue panel)
+            characterNode.setScale(0.62)
             addChild(characterNode)
         }
         recenterCharacter()
@@ -23,22 +23,17 @@ final class PreviewChibiScene: SKScene {
     }
 
     private func recenterCharacter() {
-        characterNode.position = CGPoint(x: size.width * 0.42, y: max(14, size.height * 0.16))
+        characterNode.position = CGPoint(x: size.width * 0.42, y: max(12, size.height * 0.14))
     }
 
-    func updateCharacter(hair: HairStyle, characterClass: CharacterClass, weapon: WeaponType, flourish: Bool) {
-        characterNode.applyAppearance(hair: hair, characterClass: characterClass, weapon: weapon, triggerFlourish: flourish)
+    func updateCharacter(hair: HairStyle, characterClass: CharacterClass, weapon: WeaponType, nudge: Bool) {
+        characterNode.applyAppearance(hair: hair, characterClass: characterClass, weapon: weapon, triggerNudge: nudge)
     }
 
     override func update(_ currentTime: TimeInterval) {
-        let dt: CGFloat
-        if lastUpdateTime == 0 {
-            dt = 1.0 / 60.0
-        } else {
-            dt = CGFloat(min(currentTime - lastUpdateTime, 0.05))
-        }
+        let dt: CGFloat = (lastUpdateTime == 0) ? (1.0 / 60.0) : CGFloat(min(currentTime - lastUpdateTime, 0.05))
         lastUpdateTime = currentTime
-        characterNode.updateAnimation(dt: dt, horizontalSpeed: 0, maxSpeed: 240, airHeight: 0)
+        characterNode.updateAnimation(dt: dt, horizontalSpeed: 0, maxSpeed: 225)
     }
 }
 
@@ -48,13 +43,11 @@ struct ChibiPreviewSKView: UIViewRepresentable {
     let weapon: WeaponType
 
     final class Coordinator {
-        let scene = PreviewChibiScene(size: CGSize(width: 130, height: 90))
+        let scene = PreviewChibiScene(size: CGSize(width: 130, height: 86))
         var lastSignature: String = ""
     }
 
-    func makeCoordinator() -> Coordinator {
-        Coordinator()
-    }
+    func makeCoordinator() -> Coordinator { Coordinator() }
 
     func makeUIView(context: Context) -> SKView {
         let skView = SKView()
@@ -65,7 +58,7 @@ struct ChibiPreviewSKView: UIViewRepresentable {
         skView.presentScene(context.coordinator.scene)
         let sig = "\(hair.rawValue)_\(characterClass.rawValue)_\(weapon.rawValue)"
         context.coordinator.lastSignature = sig
-        context.coordinator.scene.updateCharacter(hair: hair, characterClass: characterClass, weapon: weapon, flourish: false)
+        context.coordinator.scene.updateCharacter(hair: hair, characterClass: characterClass, weapon: weapon, nudge: false)
         return skView
     }
 
@@ -73,7 +66,7 @@ struct ChibiPreviewSKView: UIViewRepresentable {
         let sig = "\(hair.rawValue)_\(characterClass.rawValue)_\(weapon.rawValue)"
         if context.coordinator.lastSignature != sig {
             context.coordinator.lastSignature = sig
-            context.coordinator.scene.updateCharacter(hair: hair, characterClass: characterClass, weapon: weapon, flourish: true)
+            context.coordinator.scene.updateCharacter(hair: hair, characterClass: characterClass, weapon: weapon, nudge: true)
         }
     }
 }
@@ -204,7 +197,6 @@ struct CharacterCreateView: View {
     var body: some View {
         GeometryReader { geo in
             let compactHeight = geo.size.height < 380
-            // Match exact Mobi Army 3 compact center panel ratio (~320pt wide)
             let panelWidth = min(max(296, geo.size.width * 0.37), 346)
             let stats = store.stats
 
@@ -215,8 +207,8 @@ struct CharacterCreateView: View {
                     HStack {
                         GameBackButton {
                             store.characterName = ""
-                            store.hair = .green
-                            store.characterClass = .seal
+                            store.hair = .yellow
+                            store.characterClass = .cyber
                             store.weapon = .at
                             withAnimation(.easeInOut(duration: 0.2)) {
                                 resetToast = true
@@ -251,7 +243,6 @@ struct CharacterCreateView: View {
 
                 VStack(spacing: compactHeight ? 6 : 8) {
                     VStack(spacing: compactHeight ? 7 : 9) {
-                        // Top Row: Character Name Field
                         ZStack(alignment: .leading) {
                             Capsule()
                                 .fill(
@@ -286,7 +277,6 @@ struct CharacterCreateView: View {
                         }
                         .frame(height: compactHeight ? 30 : 33)
 
-                        // Middle Row: Compact Chibi Left + 3 Yellow Pill Buttons Right
                         HStack(spacing: 8) {
                             VStack(spacing: 2) {
                                 Text("Số đạn: \(store.weapon.bulletCount)")
@@ -330,7 +320,6 @@ struct CharacterCreateView: View {
                             .frame(width: panelWidth * 0.47)
                         }
 
-                        // Bottom Row: 2x3 Stats Grid
                         VStack(spacing: compactHeight ? 4 : 6) {
                             HStack(spacing: 6) {
                                 StatBadgeCell(iconName: "stat_heart", value: stats.hp)

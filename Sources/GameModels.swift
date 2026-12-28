@@ -34,15 +34,14 @@ enum CharacterClass: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    var assetKey: String {
-        return rawValue.lowercased()
-    }
+    var assetKey: String { rawValue.lowercased() }
 
-    var torsoAssetName: String    { "chibi_torso_\(assetKey)" }
     var legBackAssetName: String  { "chibi_leg_back_\(assetKey)" }
     var legFrontAssetName: String { "chibi_leg_front_\(assetKey)" }
-    var frontArmAssetName: String { "chibi_front_arm_\(assetKey)" }
-    var backArmAssetName: String  { "chibi_back_arm_\(assetKey)" }
+
+    func upperBodyAssetName(for weapon: WeaponType) -> String {
+        return "chibi_upper_\(assetKey)_\(weapon.rawValue.lowercased())"
+    }
 
     var bonusHP: Int     { self == .swat  ? 400 : 0 }
     var bonusArmor: Int  { self == .sas   ? 20  : 0 }
@@ -57,10 +56,6 @@ enum WeaponType: String, CaseIterable, Identifiable {
     case at   = "AT"
 
     var id: String { rawValue }
-
-    var assetName: String {
-        return "gun_\(rawValue.lowercased())"
-    }
 
     var bulletCount: Int {
         switch self {
@@ -98,8 +93,8 @@ struct CharacterStats {
 
 final class GameConfigStore: ObservableObject {
     @Published var characterName: String = ""
-    @Published var hair: HairStyle = .green
-    @Published var characterClass: CharacterClass = .seal
+    @Published var hair: HairStyle = .yellow
+    @Published var characterClass: CharacterClass = .cyber
     @Published var weapon: WeaponType = .at
     @Published var isInLobby: Bool = false
 
