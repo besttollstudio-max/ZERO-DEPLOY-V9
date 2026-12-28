@@ -1,7 +1,6 @@
 import SwiftUI
 import SpriteKit
 
-// MARK: - Live SpriteKit Preview inside Character Creation Panel
 final class PreviewChibiScene: SKScene {
     let characterNode = ChibiCharacterNode()
     private var lastUpdateTime: TimeInterval = 0
@@ -11,7 +10,8 @@ final class PreviewChibiScene: SKScene {
         scaleMode = .resizeFill
         if characterNode.parent == nil {
             characterNode.setNameVisible(false)
-            characterNode.setScale(0.74)
+            // Compact original Mobi Army 3 proportion (~53pt tall inside panel)
+            characterNode.setScale(0.48)
             addChild(characterNode)
         }
         recenterCharacter()
@@ -23,7 +23,7 @@ final class PreviewChibiScene: SKScene {
     }
 
     private func recenterCharacter() {
-        characterNode.position = CGPoint(x: size.width * 0.44, y: max(12, size.height * 0.14))
+        characterNode.position = CGPoint(x: size.width * 0.42, y: max(14, size.height * 0.16))
     }
 
     func updateCharacter(hair: HairStyle, characterClass: CharacterClass, weapon: WeaponType, flourish: Bool) {
@@ -48,7 +48,7 @@ struct ChibiPreviewSKView: UIViewRepresentable {
     let weapon: WeaponType
 
     final class Coordinator {
-        let scene = PreviewChibiScene(size: CGSize(width: 140, height: 110))
+        let scene = PreviewChibiScene(size: CGSize(width: 130, height: 90))
         var lastSignature: String = ""
     }
 
@@ -78,11 +78,10 @@ struct ChibiPreviewSKView: UIViewRepresentable {
     }
 }
 
-// MARK: - Reusable Mobi Army Style Glossy Yellow Pill Button
 struct GameYellowButton: View {
     let title: String
-    var height: CGFloat = 34
-    var fontSize: CGFloat = 15
+    var height: CGFloat = 32
+    var fontSize: CGFloat = 14
     let action: () -> Void
 
     var body: some View {
@@ -99,22 +98,20 @@ struct GameYellowButton: View {
                             endPoint: .bottom
                         )
                     )
-                // Glossy top inner highlight
                 Capsule()
                     .fill(Color.white.opacity(0.28))
                     .frame(height: height * 0.42)
                     .padding(.horizontal, 6)
                     .offset(y: -height * 0.22)
-                // Crisp dark brown outline
                 Capsule()
-                    .stroke(Color(red: 0.28, green: 0.15, blue: 0.04), lineWidth: 2.2)
+                    .stroke(Color(red: 0.28, green: 0.15, blue: 0.04), lineWidth: 2.0)
 
                 Text(title)
                     .font(.system(size: fontSize, weight: .heavy, design: .rounded))
                     .foregroundColor(Color(red: 0.32, green: 0.12, blue: 0.03))
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
-                    .padding(.horizontal, 12)
+                    .padding(.horizontal, 10)
             }
             .frame(height: height)
             .shadow(color: Color.black.opacity(0.28), radius: 2, x: 0, y: 2)
@@ -150,21 +147,20 @@ struct GameBackButton: View {
                     )
                     .overlay(
                         RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .stroke(Color(red: 0.28, green: 0.15, blue: 0.04), lineWidth: 2.2)
+                            .stroke(Color(red: 0.28, green: 0.15, blue: 0.04), lineWidth: 2.0)
                     )
 
                 Image(systemName: "arrow.left")
-                    .font(.system(size: 18, weight: .black))
+                    .font(.system(size: 16, weight: .black))
                     .foregroundColor(Color(red: 0.12, green: 0.08, blue: 0.04))
             }
-            .frame(width: 44, height: 34)
+            .frame(width: 42, height: 32)
             .shadow(color: Color.black.opacity(0.35), radius: 2, x: 0, y: 2)
         }
         .buttonStyle(ScalePressButtonStyle())
     }
 }
 
-// MARK: - Clean Starry Night Backdrop (No City)
 struct NightSkyBackdrop: View {
     private let stars: [(CGFloat, CGFloat, CGFloat, Double)] = [
         (0.08, 0.15, 2.0, 0.7), (0.16, 0.28, 1.5, 0.5), (0.24, 0.12, 2.2, 0.8),
@@ -201,7 +197,6 @@ struct NightSkyBackdrop: View {
     }
 }
 
-// MARK: - Character Creation Screen (Exact Blue Panel Layout)
 struct CharacterCreateView: View {
     @ObservedObject var store: GameConfigStore
     @State private var resetToast: Bool = false
@@ -209,13 +204,13 @@ struct CharacterCreateView: View {
     var body: some View {
         GeometryReader { geo in
             let compactHeight = geo.size.height < 380
-            let panelWidth = min(max(310, geo.size.width * 0.44), 390)
+            // Match exact Mobi Army 3 compact center panel ratio (~320pt wide)
+            let panelWidth = min(max(296, geo.size.width * 0.37), 346)
             let stats = store.stats
 
             ZStack {
                 NightSkyBackdrop()
 
-                // Top HUD bar (Back button top-left, 60 FPS top-center)
                 VStack {
                     HStack {
                         GameBackButton {
@@ -237,7 +232,7 @@ struct CharacterCreateView: View {
 
                         VStack(spacing: 1) {
                             Text("60 FPS")
-                                .font(.system(size: 11, weight: .bold, design: .monospaced))
+                                .font(.system(size: 10, weight: .bold, design: .monospaced))
                                 .foregroundColor(Color(red: 0.45, green: 0.98, blue: 0.62))
                             Text("ARMY REBORN")
                                 .font(.system(size: 9, weight: .semibold, design: .monospaced))
@@ -246,19 +241,17 @@ struct CharacterCreateView: View {
 
                         Spacer()
 
-                        // Balance spacer on right
-                        Color.clear.frame(width: 44, height: 34)
+                        Color.clear.frame(width: 42, height: 32)
                     }
                     .padding(.horizontal, 18)
-                    .padding(.top, 10)
+                    .padding(.top, 8)
 
                     Spacer()
                 }
 
-                // Main Blue Panel + Start Button directly underneath
                 VStack(spacing: compactHeight ? 6 : 8) {
-                    VStack(spacing: compactHeight ? 8 : 10) {
-                        // Top Row: Character Name Yellow Input Field
+                    VStack(spacing: compactHeight ? 7 : 9) {
+                        // Top Row: Character Name Field
                         ZStack(alignment: .leading) {
                             Capsule()
                                 .fill(
@@ -273,31 +266,31 @@ struct CharacterCreateView: View {
                                 )
                                 .overlay(
                                     Capsule()
-                                        .stroke(Color(red: 0.36, green: 0.18, blue: 0.04), lineWidth: 2.0)
+                                        .stroke(Color(red: 0.36, green: 0.18, blue: 0.04), lineWidth: 1.8)
                                 )
 
                             if store.characterName.isEmpty {
                                 Text("Tên nhân vật")
-                                    .font(.system(size: 14, weight: .bold, design: .rounded))
+                                    .font(.system(size: 13, weight: .bold, design: .rounded))
                                     .foregroundColor(Color(red: 0.42, green: 0.18, blue: 0.06).opacity(0.82))
-                                    .padding(.horizontal, 14)
+                                    .padding(.horizontal, 12)
                                     .allowsHitTesting(false)
                             }
 
                             TextField("", text: $store.characterName)
-                                .font(.system(size: 14, weight: .bold, design: .rounded))
+                                .font(.system(size: 13, weight: .bold, design: .rounded))
                                 .foregroundColor(Color(red: 0.28, green: 0.10, blue: 0.02))
-                                .padding(.horizontal, 14)
+                                .padding(.horizontal, 12)
                                 .disableAutocorrection(true)
                                 .submitLabel(.done)
                         }
-                        .frame(height: compactHeight ? 32 : 36)
+                        .frame(height: compactHeight ? 30 : 33)
 
-                        // Middle Row: Left (Bullet count + Live Character), Right (3 Yellow Pill Buttons)
-                        HStack(spacing: 10) {
+                        // Middle Row: Compact Chibi Left + 3 Yellow Pill Buttons Right
+                        HStack(spacing: 8) {
                             VStack(spacing: 2) {
                                 Text("Số đạn: \(store.weapon.bulletCount)")
-                                    .font(.system(size: 14, weight: .heavy, design: .rounded))
+                                    .font(.system(size: 13, weight: .heavy, design: .rounded))
                                     .foregroundColor(Color(red: 0.28, green: 0.12, blue: 0.05))
 
                                 ChibiPreviewSKView(
@@ -305,40 +298,40 @@ struct CharacterCreateView: View {
                                     characterClass: store.characterClass,
                                     weapon: store.weapon
                                 )
-                                .frame(height: compactHeight ? 88 : 102)
+                                .frame(height: compactHeight ? 74 : 84)
                             }
                             .frame(maxWidth: .infinity)
 
-                            VStack(spacing: compactHeight ? 6 : 8) {
+                            VStack(spacing: compactHeight ? 5 : 7) {
                                 GameYellowButton(
                                     title: store.hair.displayName,
-                                    height: compactHeight ? 30 : 34,
-                                    fontSize: 14
+                                    height: compactHeight ? 28 : 31,
+                                    fontSize: 13
                                 ) {
                                     store.cycleHair()
                                 }
 
                                 GameYellowButton(
                                     title: store.characterClass.rawValue,
-                                    height: compactHeight ? 30 : 34,
-                                    fontSize: 14
+                                    height: compactHeight ? 28 : 31,
+                                    fontSize: 13
                                 ) {
                                     store.cycleClass()
                                 }
 
                                 GameYellowButton(
                                     title: store.weapon.rawValue,
-                                    height: compactHeight ? 30 : 34,
-                                    fontSize: 14
+                                    height: compactHeight ? 28 : 31,
+                                    fontSize: 13
                                 ) {
                                     store.cycleWeapon()
                                 }
                             }
-                            .frame(width: panelWidth * 0.48)
+                            .frame(width: panelWidth * 0.47)
                         }
 
-                        // Bottom Row: 2x3 Stats Grid matching original game exactly
-                        VStack(spacing: compactHeight ? 5 : 7) {
+                        // Bottom Row: 2x3 Stats Grid
+                        VStack(spacing: compactHeight ? 4 : 6) {
                             HStack(spacing: 6) {
                                 StatBadgeCell(iconName: "stat_heart", value: stats.hp)
                                 StatBadgeCell(iconName: "stat_shield", value: stats.armor)
@@ -352,11 +345,11 @@ struct CharacterCreateView: View {
                         }
                         .padding(.top, 2)
                     }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, compactHeight ? 10 : 12)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, compactHeight ? 9 : 11)
                     .frame(width: panelWidth)
                     .background(
-                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
                             .fill(
                                 LinearGradient(
                                     colors: [
@@ -368,37 +361,36 @@ struct CharacterCreateView: View {
                                 )
                             )
                             .overlay(
-                                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                    .stroke(Color(red: 0.02, green: 0.34, blue: 0.58), lineWidth: 3)
+                                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                    .stroke(Color(red: 0.02, green: 0.34, blue: 0.58), lineWidth: 2.6)
                             )
                             .shadow(color: Color.black.opacity(0.45), radius: 10, x: 0, y: 5)
                     )
 
-                    // Start Button sitting right underneath the blue panel
                     GameYellowButton(
                         title: "Bắt đầu",
-                        height: compactHeight ? 34 : 38,
-                        fontSize: 16
+                        height: compactHeight ? 32 : 35,
+                        fontSize: 15
                     ) {
                         withAnimation(.easeInOut(duration: 0.2)) {
                             store.isInLobby = true
                         }
                     }
-                    .frame(width: 148)
+                    .frame(width: 136)
                 }
-                .padding(.top, 14)
+                .padding(.top, 16)
 
                 if resetToast {
                     VStack {
                         Spacer()
                         Text("Đã đặt lại cấu hình mặc định")
-                            .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                            .font(.system(size: 11, weight: .semibold, design: .monospaced))
                             .foregroundColor(.white)
                             .padding(.horizontal, 12)
-                            .padding(.vertical, 6)
+                            .padding(.vertical, 5)
                             .background(Color.black.opacity(0.75))
                             .cornerRadius(8)
-                            .padding(.bottom, 12)
+                            .padding(.bottom, 10)
                     }
                     .transition(.opacity)
                 }
@@ -412,13 +404,13 @@ struct StatBadgeCell: View {
     let value: Int
 
     var body: some View {
-        HStack(spacing: 5) {
+        HStack(spacing: 4) {
             Image(iconName)
                 .resizable()
                 .interpolation(.high)
-                .frame(width: 26, height: 26)
+                .frame(width: 24, height: 24)
             Text("\(value)")
-                .font(.system(size: 14, weight: .heavy, design: .rounded))
+                .font(.system(size: 13, weight: .heavy, design: .rounded))
                 .foregroundColor(Color(red: 0.34, green: 0.13, blue: 0.04))
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)

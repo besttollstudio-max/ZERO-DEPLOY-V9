@@ -5,7 +5,7 @@ final class LobbyController: ObservableObject {
     let scene = LobbyScene(size: CGSize(width: 844, height: 390))
     @Published var liveFPS: Int = 60
     @Published var moveState: String = "Đứng"
-    @Published var activeDirection: Int = 0 // -1 left, 0 none, +1 right
+    @Published var activeDirection: Int = 0
 
     init() {
         scene.onHUDUpdate = { [weak self] fps, state in
@@ -48,18 +48,15 @@ struct LobbySKView: UIViewRepresentable {
         return view
     }
 
-    func updateUIView(_ uiView: SKView, context: Context) {
-        // Scene drives its own 60 FPS game loop
-    }
+    func updateUIView(_ uiView: SKView, context: Context) {}
 }
 
-/// Slide-friendly Left/Right pad: hold either arrow or glide thumb smoothly between them!
 struct DirectionalPadView: View {
     let activeDirection: Int
     let onDirectionChange: (Int) -> Void
 
-    private let buttonSize: CGFloat = 58
-    private let gap: CGFloat = 14
+    private let buttonSize: CGFloat = 54
+    private let gap: CGFloat = 12
 
     var body: some View {
         let totalWidth = buttonSize * 2 + gap
@@ -100,11 +97,11 @@ struct DirectionalPadView: View {
                 )
                 .overlay(
                     Circle()
-                        .stroke(Color(red: 0.28, green: 0.14, blue: 0.04), lineWidth: 2.6)
+                        .stroke(Color(red: 0.28, green: 0.14, blue: 0.04), lineWidth: 2.4)
                 )
 
             Image(systemName: systemName)
-                .font(.system(size: 22, weight: .black))
+                .font(.system(size: 20, weight: .black))
                 .foregroundColor(Color(red: 0.26, green: 0.11, blue: 0.03))
         }
         .frame(width: buttonSize, height: buttonSize)
@@ -123,7 +120,6 @@ struct LobbyView: View {
             LobbySKView(scene: controller.scene)
                 .ignoresSafeArea()
 
-            // Top HUD bar
             VStack {
                 HStack {
                     GameBackButton {
@@ -164,14 +160,13 @@ struct LobbyView: View {
 
                     Spacer()
 
-                    Color.clear.frame(width: 44, height: 34)
+                    Color.clear.frame(width: 42, height: 32)
                 }
                 .padding(.horizontal, 18)
                 .padding(.top, 10)
 
                 Spacer()
 
-                // Bottom Game Controls (Left/Right yellow pad bottom-left, Action circle bottom-right)
                 HStack(alignment: .bottom) {
                     DirectionalPadView(activeDirection: controller.activeDirection) { dir in
                         controller.setDirection(dir)
@@ -196,14 +191,14 @@ struct LobbyView: View {
                                 )
                                 .overlay(
                                     Circle()
-                                        .stroke(Color(red: 0.28, green: 0.14, blue: 0.04), lineWidth: 2.6)
+                                        .stroke(Color(red: 0.28, green: 0.14, blue: 0.04), lineWidth: 2.4)
                                 )
 
                             Image(systemName: "arrow.up")
-                                .font(.system(size: 22, weight: .black))
+                                .font(.system(size: 20, weight: .black))
                                 .foregroundColor(Color(red: 0.26, green: 0.11, blue: 0.03))
                         }
-                        .frame(width: 60, height: 60)
+                        .frame(width: 56, height: 56)
                         .shadow(color: Color.black.opacity(0.35), radius: 3, x: 0, y: 2)
                     }
                     .buttonStyle(ScalePressButtonStyle())

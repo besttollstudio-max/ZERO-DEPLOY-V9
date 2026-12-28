@@ -38,30 +38,17 @@ enum CharacterClass: String, CaseIterable, Identifiable {
         return rawValue.lowercased()
     }
 
-    var torsoAssetName: String { "chibi_torso_\(assetKey)" }
-    var legBackAssetName: String { "chibi_leg_back_\(assetKey)" }
+    var torsoAssetName: String    { "chibi_torso_\(assetKey)" }
+    var legBackAssetName: String  { "chibi_leg_back_\(assetKey)" }
     var legFrontAssetName: String { "chibi_leg_front_\(assetKey)" }
-    var handAssetName: String { "chibi_hand_\(assetKey)" }
+    var frontArmAssetName: String { "chibi_front_arm_\(assetKey)" }
+    var backArmAssetName: String  { "chibi_back_arm_\(assetKey)" }
 
-    var bonusHP: Int {
-        self == .swat ? 400 : 0
-    }
-
-    var bonusArmor: Int {
-        self == .sas ? 20 : 0
-    }
-
-    var bonusDamage: Int {
-        self == .seal ? 20 : 0
-    }
-
-    var bonusStar: Int {
-        self == .delta ? 40 : 0
-    }
-
-    var bonusTeam: Int {
-        self == .cyber ? 40 : 0
-    }
+    var bonusHP: Int     { self == .swat  ? 400 : 0 }
+    var bonusArmor: Int  { self == .sas   ? 20  : 0 }
+    var bonusDamage: Int { self == .seal  ? 20  : 0 }
+    var bonusStar: Int   { self == .delta ? 40  : 0 }
+    var bonusTeam: Int   { self == .cyber ? 40  : 0 }
 }
 
 enum WeaponType: String, CaseIterable, Identifiable {
