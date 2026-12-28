@@ -1,45 +1,45 @@
-name: NROChibi
+name: MobiArmy3
 options:
-  bundleIdPrefix: com.nro
+  bundleIdPrefix: com.army3vn
   deploymentTarget:
     iOS: "16.0"
   xcodeVersion: "15.0"
-
 settings:
   base:
-    SWIFT_VERSION: "5.9"
-    MARKETING_VERSION: "1.2.0"
-    CURRENT_PROJECT_VERSION: "3"
-    IPHONEOS_DEPLOYMENT_TARGET: "16.0"
-    TARGETED_DEVICE_FAMILY: "1,2"
-    CODE_SIGN_STYLE: Manual
-    DEVELOPMENT_TEAM: ""
-    CODE_SIGN_IDENTITY: ""
-    CODE_SIGNING_REQUIRED: "NO"
-    CODE_SIGNING_ALLOWED: "NO"
-    ENABLE_BITCODE: "NO"
     SWIFT_COMPILATION_MODE: singlefile
     SWIFT_OPTIMIZATION_LEVEL: "-Onone"
     GCC_OPTIMIZATION_LEVEL: "0"
     DEBUG_INFORMATION_FORMAT: dwarf
-
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    CODE_SIGNING_ALLOWED: "NO"
+    CODE_SIGNING_REQUIRED: "NO"
+    CODE_SIGN_IDENTITY: ""
+    DEVELOPMENT_TEAM: ""
+    ENABLE_BITCODE: "NO"
 targets:
-  NROChibi:
+  MobiArmy3:
     type: application
     platform: iOS
     deploymentTarget: "16.0"
     sources:
-      - path: Sources
-        excludes:
-          - "Resources/Info.plist"
+      - path: MobiArmy3/Sources
+      - path: MobiArmy3/Resources/Assets.xcassets
+      - path: MobiArmy3/Resources/Art
+        buildPhase: resources
     settings:
       base:
-        PRODUCT_NAME: NROChibi
-        PRODUCT_BUNDLE_IDENTIFIER: com.nro.chibi
-        INFOPLIST_FILE: Sources/Resources/Info.plist
+        INFOPLIST_FILE: MobiArmy3/Resources/Info.plist
         GENERATE_INFOPLIST_FILE: "NO"
-        ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: "NO"
-        SWIFT_COMPILATION_MODE: singlefile
-        SWIFT_OPTIMIZATION_LEVEL: "-Onone"
-        GCC_OPTIMIZATION_LEVEL: "0"
-        DEBUG_INFORMATION_FORMAT: dwarf
+        PRODUCT_BUNDLE_IDENTIFIER: com.army3vn.mobiarmy3
+        PRODUCT_NAME: MobiArmy3
+        MARKETING_VERSION: "1.0.0"
+        CURRENT_PROJECT_VERSION: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGNING_ALLOWED: "NO"
+        CODE_SIGNING_REQUIRED: "NO"
+        CODE_SIGN_IDENTITY: ""
+        DEVELOPMENT_TEAM: ""
+        ENABLE_BITCODE: "NO"

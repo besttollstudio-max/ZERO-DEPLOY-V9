@@ -1,4 +1,4 @@
-name: Build NRO Chibi v1.2 IPA
+name: Build Unsigned IPA
 
 on:
   push:
@@ -10,71 +10,48 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build-ios-ipa:
+  build-ipa:
     runs-on: macos-26
-    timeout-minutes: 15
-
     steps:
-      - name: Checkout source
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install XcodeGen (Fast)
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: 1
-          HOMEBREW_NO_INSTALL_CLEANUP: 1
-        run: |
-          if ! command -v xcodegen >/dev/null 2>&1; then
-            brew install xcodegen
-          fi
+      - name: Install XcodeGen
+        run: command -v xcodegen >/dev/null 2>&1 || HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install xcodegen
 
       - name: Generate Xcode Project
         run: xcodegen generate
 
-      - name: Build unsigned NROChibi.app (ARM64 · Fast Parallel)
+      - name: Build Unsigned Release ARM64
         run: |
-          set -o pipefail
           xcodebuild \
-            -project NROChibi.xcodeproj \
-            -scheme NROChibi \
+            -project MobiArmy3.xcodeproj \
+            -scheme MobiArmy3 \
             -configuration Release \
             -sdk iphoneos \
-            -arch arm64 \
-            -jobs "$(sysctl -n hw.ncpu)" \
-            -derivedDataPath build \
+            ARCHS=arm64 \
+            ONLY_ACTIVE_ARCH=NO \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             DEVELOPMENT_TEAM="" \
+            CONFIGURATION_BUILD_DIR="$PWD/build_out" \
+            -jobs "$(sysctl -n hw.ncpu)" \
             SWIFT_COMPILATION_MODE=singlefile \
             SWIFT_OPTIMIZATION_LEVEL=-Onone \
             GCC_OPTIMIZATION_LEVEL=0 \
             DEBUG_INFORMATION_FORMAT=dwarf \
-            build | tee build.log
+            build
 
-      - name: Package NROChibi-v1.2-Anim.ipa
+      - name: Package Unsigned IPA
         run: |
-          APP_PATH="build/Build/Products/Release-iphoneos/NROChibi.app"
-          if [ ! -d "$APP_PATH" ]; then
-            echo "ERROR: App bundle not found at $APP_PATH"
-            exit 1
-          fi
-          rm -rf Payload NROChibi-v1.2-Anim.ipa
           mkdir -p Payload
-          cp -R "$APP_PATH" Payload/
-          zip -qry NROChibi-v1.2-Anim.ipa Payload
-          ls -lh NROChibi-v1.2-Anim.ipa
+          cp -R "$PWD/build_out/MobiArmy3.app" Payload/
+          zip -qry MobiArmy3.ipa Payload
+          ls -lh MobiArmy3.ipa
 
-      - name: Upload NROChibi IPA Artifact
+      - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: NROChibi_v1_2_Anim_IPA
-          path: NROChibi-v1.2-Anim.ipa
-          retention-days: 30
-
-      - name: Upload Build Log on Failure
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: build-error-log
-          path: build.log
-          retention-days: 7
+          name: MobiArmy3-IPA
+          path: MobiArmy3.ipa
