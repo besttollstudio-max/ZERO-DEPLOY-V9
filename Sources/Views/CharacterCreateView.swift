@@ -9,71 +9,93 @@ struct CharacterCreateView: View {
     @State private var validationMessage: String? = nil
     @State private var bobPhase: Bool = false
 
-    private let panelDark = Color(red: 0.11, green: 0.13, blue: 0.16).opacity(0.86)
-    private let goldBorder = Color(red: 0.89, green: 0.69, blue: 0.27)
+    private let panelDark = Color(red: 0.10, green: 0.12, blue: 0.15).opacity(0.84)
+    private let goldBorder = Color(red: 0.90, green: 0.70, blue: 0.28)
 
     var body: some View {
         GeometryReader { geo in
+            let w = geo.size.width
+            let h = geo.size.height
+            let leftWidth = min(max(w * 0.27, 212), 260)
+            let rightWidth = min(max(w * 0.285, 224), 278)
+            let avatarHeight = min(max(h * 0.30, 96), 124)
+
             ZStack {
-                ArenaBackdropView()
+                // Nền Võ Đài 2D Anime HD full màn hình
+                BundleImage(name: "bg_arena", contentMode: .fill)
+                    .frame(width: w, height: h)
+                    .clipped()
+                    .ignoresSafeArea()
 
-                HStack(spacing: 12) {
-                    leftSelectionPanel(maxHeight: geo.size.height - 20)
-                        .frame(width: min(max(geo.size.width * 0.28, 224), 270))
+                HStack(alignment: .center, spacing: 10) {
+                    // Cột trái: Bảng CHỌN NHÂN VẬT (3 hành tinh × 3 kiểu đầu)
+                    leftSelectionPanel(maxHeight: h - 18)
+                        .frame(width: leftWidth)
 
-                    centerStage
+                    // Khu vực giữa: Nhân vật chibi cỡ nhỏ gọn đúng chuẩn đứng giữa sân Võ Đài
+                    centerStage(avatarHeight: avatarHeight)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                    rightStatsPanel(maxHeight: geo.size.height - 46)
-                        .frame(width: min(max(geo.size.width * 0.29, 232), 285))
+                    // Cột phải: THÔNG SỐ CƠ BẢN + KỸ NĂNG CƠ BẢN
+                    rightStatsPanel(maxHeight: h - 42)
+                        .frame(width: rightWidth)
                 }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
+                .padding(.horizontal, max(geo.safeAreaInsets.leading, 14))
+                .padding(.vertical, 8)
             }
         }
         .ignoresSafeArea(.keyboard, edges: .bottom)
         .onAppear {
-            withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) {
+            withAnimation(.easeInOut(duration: 0.95).repeatForever(autoreverses: true)) {
                 bobPhase = true
             }
         }
     }
 
+    // MARK: - Left Panel
     private func leftSelectionPanel(maxHeight: CGFloat) -> some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 6) {
             Text("CHỌN NHÂN VẬT")
-                .font(.system(size: 14, weight: .black))
-                .foregroundColor(Color(red: 0.36, green: 0.16, blue: 0.05))
-                .padding(.horizontal, 18)
-                .padding(.vertical, 6)
+                .font(.system(size: 13.5, weight: .black))
+                .foregroundColor(Color(red: 0.34, green: 0.15, blue: 0.04))
+                .padding(.horizontal, 16)
+                .padding(.vertical, 5)
                 .background(
                     Capsule()
                         .fill(
                             LinearGradient(
-                                colors: [Color(red: 1.0, green: 0.93, blue: 0.72), Color(red: 0.95, green: 0.78, blue: 0.42)],
+                                colors: [Color(red: 1.0, green: 0.94, blue: 0.75), Color(red: 0.94, green: 0.76, blue: 0.38)],
                                 startPoint: .top,
                                 endPoint: .bottom
                             )
                         )
-                        .overlay(Capsule().stroke(goldBorder, lineWidth: 2))
+                        .overlay(Capsule().stroke(Color(red: 0.75, green: 0.48, blue: 0.12), lineWidth: 2))
                 )
+                .shadow(color: .black.opacity(0.3), radius: 3, y: 1)
 
             ScrollView(.vertical, showsIndicators: false) {
-                VStack(spacing: 10) {
+                VStack(spacing: 8) {
                     ForEach(PlanetType.allCases) { planet in
                         planetRow(for: planet)
                     }
                 }
                 .padding(.horizontal, 8)
-                .padding(.vertical, 4)
+                .padding(.vertical, 2)
             }
         }
-        .padding(.vertical, 10)
+        .padding(.vertical, 9)
         .frame(maxHeight: maxHeight)
         .background(
             RoundedRectangle(cornerRadius: 14)
                 .fill(panelDark)
-                .overlay(RoundedRectangle(cornerRadius: 14).stroke(goldBorder, lineWidth: 2))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 14)
+                        .stroke(
+                            LinearGradient(colors: [goldBorder, Color(red: 0.56, green: 0.40, blue: 0.16)], startPoint: .top, endPoint: .bottom),
+                            lineWidth: 2
+                        )
+                )
+                .shadow(color: .black.opacity(0.42), radius: 8, y: 4)
         )
     }
 
@@ -81,14 +103,14 @@ struct CharacterCreateView: View {
         let isSelectedPlanet = selectedPlanet == planet
         let styles = HairStyleID.styles(for: planet)
 
-        return VStack(alignment: .leading, spacing: 6) {
+        return VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 6) {
                 Circle()
                     .fill(planet.badgeColor)
-                    .frame(width: 10, height: 10)
-                    .overlay(Circle().stroke(Color.white.opacity(0.7), lineWidth: 1))
+                    .frame(width: 9, height: 9)
+                    .overlay(Circle().stroke(Color.white.opacity(0.8), lineWidth: 1))
                 Text(planet.displayName)
-                    .font(.system(size: 11, weight: .black))
+                    .font(.system(size: 10.5, weight: .black))
                     .foregroundColor(.white)
                 Spacer()
             }
@@ -96,40 +118,25 @@ struct CharacterCreateView: View {
             .padding(.vertical, 3)
             .background(
                 Capsule()
-                    .fill(planet.badgeColor.opacity(isSelectedPlanet ? 0.55 : 0.24))
-                    .overlay(Capsule().stroke(isSelectedPlanet ? Color.yellow : Color.clear, lineWidth: 1.2))
+                    .fill(planet.badgeColor.opacity(isSelectedPlanet ? 0.62 : 0.28))
+                    .overlay(Capsule().stroke(isSelectedPlanet ? Color.yellow : Color.white.opacity(0.14), lineWidth: 1.2))
             )
 
-            HStack(spacing: 8) {
+            HStack(spacing: 6) {
                 ForEach(styles) { hair in
                     let isSelected = (selectedHair == hair)
                     Button {
-                        withAnimation(.spring(response: 0.28, dampingFraction: 0.75)) {
+                        withAnimation(.spring(response: 0.26, dampingFraction: 0.78)) {
                             selectCharacter(planet: planet, hair: hair)
                         }
                     } label: {
-                        VStack(spacing: 3) {
-                            ZStack {
-                                Circle()
-                                    .fill(Color(red: 0.19, green: 0.16, blue: 0.14))
-                                    .frame(width: 52, height: 52)
-                                ChibiAvatarView(
-                                    planet: planet,
-                                    hair: hair,
-                                    scale: 0.72,
-                                    headOnly: true
-                                )
-                                .clipShape(Circle())
-                                Circle()
-                                    .stroke(isSelected ? Color.yellow : goldBorder.opacity(0.65), lineWidth: isSelected ? 2.8 : 1.4)
-                                    .frame(width: 52, height: 52)
-                            }
-                            .shadow(color: isSelected ? Color.yellow.opacity(0.6) : .clear, radius: 5)
-
+                        VStack(spacing: 2.5) {
+                            ChibiHeadPortraitView(hair: hair, size: 50, isSelected: isSelected)
                             Text(hair.displayName)
-                                .font(.system(size: 10, weight: isSelected ? .bold : .medium))
-                                .foregroundColor(isSelected ? .yellow : .white.opacity(0.88))
+                                .font(.system(size: 10, weight: isSelected ? .black : .semibold))
+                                .foregroundColor(isSelected ? Color(red: 1.0, green: 0.90, blue: 0.42) : .white.opacity(0.9))
                                 .lineLimit(1)
+                                .minimumScaleFactor(0.8)
                         }
                         .frame(maxWidth: .infinity)
                     }
@@ -139,84 +146,93 @@ struct CharacterCreateView: View {
         }
     }
 
-    private var centerStage: some View {
-        VStack(spacing: 8) {
+    // MARK: - Center Stage
+    private func centerStage(avatarHeight: CGFloat) -> some View {
+        VStack(spacing: 7) {
             Spacer()
 
-            HStack(spacing: 24) {
+            // Nhân vật chibi nhỏ gọn đúng chuẩn đứng giữa sân đá + mũi tên đổi tóc
+            HStack(alignment: .center, spacing: 18) {
                 arrowButton(direction: -1)
 
-                VStack(spacing: 4) {
-                    ChibiAvatarView(
-                        planet: selectedPlanet,
-                        hair: selectedHair,
-                        scale: 1.05,
-                        facingRight: true,
-                        action: .idle,
-                        bobOffset: bobPhase ? -2.5 : 0
-                    )
-
-                    Text(selectedPlanet.starterOutfitDescription)
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundColor(.white)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 3)
-                        .background(Capsule().fill(Color.black.opacity(0.55)))
-                }
+                ChibiAvatarView(
+                    planet: selectedPlanet,
+                    hair: selectedHair,
+                    height: avatarHeight,
+                    facingRight: true,
+                    action: .idle,
+                    bobOffset: bobPhase ? -2.5 : 0
+                )
 
                 arrowButton(direction: 1)
             }
+            .padding(.bottom, 2)
 
-            VStack(spacing: 4) {
-                HStack(spacing: 6) {
-                    TextField("Nhập tên nhân vật...", text: $characterName)
-                        .font(.system(size: 14, weight: .bold))
-                        .foregroundColor(.white)
-                        .multilineTextAlignment(.center)
-                        .autocorrectionDisabled(true)
-                        .textInputAutocapitalization(.never)
-                        .onChange(of: characterName) { _ in
-                            validationMessage = nil
-                        }
-                }
-                .padding(.horizontal, 12)
-                .frame(width: 210, height: 34)
+            // Nhãn trang bị sơ sinh chuẩn NRO
+            Text(selectedPlanet.starterOutfitDescription)
+                .font(.system(size: 9.8, weight: .bold))
+                .foregroundColor(Color(red: 1.0, green: 0.95, blue: 0.78))
+                .padding(.horizontal, 10)
+                .padding(.vertical, 3)
                 .background(
-                    RoundedRectangle(cornerRadius: 8)
-                        .fill(Color.black.opacity(0.68))
-                        .overlay(RoundedRectangle(cornerRadius: 8).stroke(goldBorder, lineWidth: 1.6))
+                    Capsule()
+                        .fill(Color.black.opacity(0.62))
+                        .overlay(Capsule().stroke(goldBorder.opacity(0.65), lineWidth: 1))
                 )
+
+            // Ô nhập tên nhân vật
+            VStack(spacing: 3) {
+                TextField("Nhập tên nhân vật...", text: $characterName)
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundColor(.white)
+                    .multilineTextAlignment(.center)
+                    .autocorrectionDisabled(true)
+                    .textInputAutocapitalization(.never)
+                    .onChange(of: characterName) { _ in
+                        validationMessage = nil
+                    }
+                    .padding(.horizontal, 12)
+                    .frame(width: 196, height: 33)
+                    .background(
+                        RoundedRectangle(cornerRadius: 8)
+                            .fill(Color(red: 0.14, green: 0.15, blue: 0.17).opacity(0.88))
+                            .overlay(RoundedRectangle(cornerRadius: 8).stroke(goldBorder, lineWidth: 1.6))
+                    )
 
                 if let msg = validationMessage {
                     Text(msg)
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundColor(Color(red: 1.0, green: 0.4, blue: 0.4))
+                        .font(.system(size: 9.8, weight: .bold))
+                        .foregroundColor(Color(red: 1.0, green: 0.45, blue: 0.45))
                         .padding(.horizontal, 8)
                         .padding(.vertical, 2)
-                        .background(Capsule().fill(Color.black.opacity(0.72)))
+                        .background(Capsule().fill(Color.black.opacity(0.78)))
                 }
             }
 
+            // Nút TẠO NHÂN VẬT
             Button {
                 submitCharacterCreation()
             } label: {
                 Text("TẠO NHÂN VẬT")
-                    .font(.system(size: 14, weight: .black))
+                    .font(.system(size: 13.5, weight: .black))
                     .foregroundColor(.white)
-                    .shadow(color: .black.opacity(0.45), radius: 1, y: 1)
-                    .frame(width: 176, height: 38)
+                    .shadow(color: .black.opacity(0.5), radius: 1, y: 1)
+                    .frame(width: 168, height: 37)
                     .background(
-                        RoundedRectangle(cornerRadius: 10)
+                        RoundedRectangle(cornerRadius: 9)
                             .fill(
                                 LinearGradient(
-                                    colors: [Color(red: 1.0, green: 0.78, blue: 0.22), Color(red: 0.90, green: 0.45, blue: 0.08)],
+                                    colors: [Color(red: 1.0, green: 0.80, blue: 0.24), Color(red: 0.88, green: 0.44, blue: 0.06)],
                                     startPoint: .top,
                                     endPoint: .bottom
                                 )
                             )
-                            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color(red: 1.0, green: 0.92, blue: 0.62), lineWidth: 2))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 9)
+                                    .stroke(Color(red: 1.0, green: 0.93, blue: 0.65), lineWidth: 2)
+                            )
                     )
-                    .shadow(color: .black.opacity(0.35), radius: 4, y: 2)
+                    .shadow(color: .black.opacity(0.4), radius: 4, y: 2)
             }
             .buttonStyle(.plain)
             .padding(.bottom, 4)
@@ -229,23 +245,25 @@ struct CharacterCreateView: View {
         } label: {
             Image(systemName: direction < 0 ? "chevron.left" : "chevron.right")
                 .font(.system(size: 15, weight: .black))
-                .foregroundColor(Color(red: 0.36, green: 0.16, blue: 0.05))
-                .frame(width: 30, height: 30)
+                .foregroundColor(Color(red: 0.36, green: 0.16, blue: 0.04))
+                .frame(width: 28, height: 28)
                 .background(
-                    RoundedRectangle(cornerRadius: 8)
+                    RoundedRectangle(cornerRadius: 7)
                         .fill(
                             LinearGradient(
-                                colors: [Color(red: 1.0, green: 0.84, blue: 0.35), Color(red: 0.92, green: 0.56, blue: 0.12)],
+                                colors: [Color(red: 1.0, green: 0.86, blue: 0.38), Color(red: 0.90, green: 0.54, blue: 0.10)],
                                 startPoint: .top,
                                 endPoint: .bottom
                             )
                         )
-                        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color(red: 0.45, green: 0.22, blue: 0.06), lineWidth: 1.8))
+                        .overlay(RoundedRectangle(cornerRadius: 7).stroke(Color(red: 0.45, green: 0.22, blue: 0.05), lineWidth: 1.6))
                 )
+                .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
         }
         .buttonStyle(.plain)
     }
 
+    // MARK: - Right Panel
     private func rightStatsPanel(maxHeight: CGFloat) -> some View {
         let stats = selectedPlanet.statRatings
         let skills = StarterDatabase.skills(for: selectedPlanet)
@@ -253,7 +271,7 @@ struct CharacterCreateView: View {
         return VStack(spacing: 10) {
             Text("THÔNG SỐ CƠ BẢN")
                 .font(.system(size: 13, weight: .black))
-                .foregroundColor(Color(red: 1.0, green: 0.90, blue: 0.55))
+                .foregroundColor(Color(red: 1.0, green: 0.90, blue: 0.56))
 
             VStack(spacing: 7) {
                 statRow(label: "Tấn công", filled: stats.attack)
@@ -263,30 +281,24 @@ struct CharacterCreateView: View {
                 statRow(label: "Chí mạng", filled: stats.crit)
             }
 
-            Divider()
-                .background(goldBorder.opacity(0.45))
+            Rectangle()
+                .fill(goldBorder.opacity(0.35))
+                .frame(height: 1)
 
             Text("KỸ NĂNG CƠ BẢN")
                 .font(.system(size: 12, weight: .black))
-                .foregroundColor(Color(red: 1.0, green: 0.90, blue: 0.55))
+                .foregroundColor(Color(red: 1.0, green: 0.90, blue: 0.56))
 
-            HStack(spacing: 8) {
+            HStack(spacing: 6) {
                 ForEach(skills) { skill in
                     VStack(spacing: 4) {
-                        ZStack {
-                            Circle()
-                                .fill(Color(hex: skill.colorHex).opacity(0.28))
-                                .frame(width: 44, height: 44)
-                            Image(systemName: skill.symbol)
-                                .font(.system(size: 18, weight: .bold))
-                                .foregroundColor(Color(hex: skill.colorHex))
-                            Circle()
-                                .stroke(goldBorder, lineWidth: 1.8)
-                                .frame(width: 44, height: 44)
-                        }
+                        BundleImage(name: skill.imageName, contentMode: .fit)
+                            .frame(width: 46, height: 46)
+                            .shadow(color: .black.opacity(0.45), radius: 3, y: 1)
+
                         Text(skill.name)
                             .font(.system(size: 9, weight: .bold))
-                            .foregroundColor(.white.opacity(0.9))
+                            .foregroundColor(.white.opacity(0.92))
                             .lineLimit(1)
                             .minimumScaleFactor(0.75)
                     }
@@ -301,7 +313,14 @@ struct CharacterCreateView: View {
         .background(
             RoundedRectangle(cornerRadius: 14)
                 .fill(panelDark)
-                .overlay(RoundedRectangle(cornerRadius: 14).stroke(goldBorder, lineWidth: 2))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 14)
+                        .stroke(
+                            LinearGradient(colors: [goldBorder, Color(red: 0.56, green: 0.40, blue: 0.16)], startPoint: .top, endPoint: .bottom),
+                            lineWidth: 2
+                        )
+                )
+                .shadow(color: .black.opacity(0.42), radius: 8, y: 4)
         )
     }
 
@@ -318,23 +337,25 @@ struct CharacterCreateView: View {
                         .fill(
                             index < filled
                                 ? LinearGradient(
-                                    colors: [Color(red: 1.0, green: 0.86, blue: 0.28), Color(red: 0.94, green: 0.62, blue: 0.12)],
+                                    colors: [Color(red: 1.0, green: 0.88, blue: 0.30), Color(red: 0.92, green: 0.60, blue: 0.10)],
                                     startPoint: .top,
                                     endPoint: .bottom
                                 )
                                 : LinearGradient(
-                                    colors: [Color.white.opacity(0.10), Color.white.opacity(0.06)],
+                                    colors: [Color.white.opacity(0.10), Color.white.opacity(0.05)],
                                     startPoint: .top,
                                     endPoint: .bottom
                                 )
                         )
-                        .overlay(RoundedRectangle(cornerRadius: 2.5).stroke(goldBorder.opacity(0.45), lineWidth: 0.8))
+                        .overlay(RoundedRectangle(cornerRadius: 2.5).stroke(goldBorder.opacity(0.48), lineWidth: 0.8))
                         .frame(height: 11)
+                        .animation(.easeOut(duration: 0.22), value: filled)
                 }
             }
         }
     }
 
+    // MARK: - Actions
     private func selectCharacter(planet: PlanetType, hair: HairStyleID) {
         let oldPlaceholder = selectedPlanet.defaultPlaceholderName
         selectedPlanet = planet
@@ -348,7 +369,7 @@ struct CharacterCreateView: View {
         let list = HairStyleID.styles(for: selectedPlanet)
         guard let idx = list.firstIndex(of: selectedHair) else { return }
         let nextIdx = (idx + delta + list.count) % list.count
-        withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) {
+        withAnimation(.spring(response: 0.24, dampingFraction: 0.8)) {
             selectedHair = list[nextIdx]
         }
     }
@@ -365,17 +386,5 @@ struct CharacterCreateView: View {
             return
         }
         store.createCharacter(name: trimmed, planet: selectedPlanet, hair: selectedHair)
-    }
-}
-
-extension Color {
-    init(hex: String) {
-        let cleaned = hex.trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
-        var int: UInt64 = 0
-        Scanner(string: cleaned).scanHexInt64(&int)
-        let r = Double((int >> 16) & 0xFF) / 255.0
-        let g = Double((int >> 8) & 0xFF) / 255.0
-        let b = Double(int & 0xFF) / 255.0
-        self.init(red: r, green: g, blue: b)
     }
 }

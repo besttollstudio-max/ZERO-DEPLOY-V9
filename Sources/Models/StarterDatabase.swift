@@ -5,29 +5,28 @@ enum StarterDatabase {
         switch planet {
         case .earth:
             return [
-                SkillTemplate(id: "td_kame", name: "Kamejoko", subtitle: "Chưởng năng lượng xanh", symbol: "bolt.horizontal.circle.fill", kiCost: 15, colorHex: "38BDF8"),
-                SkillTemplate(id: "td_dragon", name: "Đấm Dragon", subtitle: "Cận chiến liên hoàn", symbol: "flame.fill", kiCost: 0, colorHex: "F59E0B"),
-                SkillTemplate(id: "td_kaioken", name: "Kaioken", subtitle: "Bùng nổ tốc độ & lực", symbol: "figure.martial.arts", kiCost: 25, colorHex: "2563EB"),
-                SkillTemplate(id: "td_fly", name: "Khinh công", subtitle: "Bay lượn tự do", symbol: "wind", kiCost: 5, colorHex: "60A5FA")
+                SkillTemplate(id: "td_kame", name: "Kamejoko", subtitle: "Chưởng năng lượng xanh", imageName: "skill_td_kame", kiCost: 15),
+                SkillTemplate(id: "td_dragon", name: "Đấm Dragon", subtitle: "Cận chiến liên hoàn", imageName: "skill_td_dragon", kiCost: 0),
+                SkillTemplate(id: "td_kaioken", name: "Kaioken", subtitle: "Bùng nổ tốc độ & lực", imageName: "skill_td_kaioken", kiCost: 25),
+                SkillTemplate(id: "td_fly", name: "Khinh công", subtitle: "Bay lượn tự do", imageName: "skill_td_fly", kiCost: 5)
             ]
         case .namek:
             return [
-                SkillTemplate(id: "nm_masenko", name: "Masenko", subtitle: "Tia chưởng xanh lục", symbol: "sparkles", kiCost: 15, colorHex: "22C55E"),
-                SkillTemplate(id: "nm_heal", name: "Trị thương", subtitle: "Hồi phục HP & KI", symbol: "cross.circle.fill", kiCost: 20, colorHex: "4ADE80"),
-                SkillTemplate(id: "nm_demon", name: "Đấm Demon", subtitle: "Đòn đánh ma tộc", symbol: "hand.raised.fill", kiCost: 0, colorHex: "16A34A"),
-                SkillTemplate(id: "nm_meditate", name: "Tụ khí", subtitle: "Hồi KI cực nhanh", symbol: "leaf.circle.fill", kiCost: 0, colorHex: "86EFAC")
+                SkillTemplate(id: "nm_masenko", name: "Masenko", subtitle: "Tia chưởng xanh lục", imageName: "skill_nm_masenko", kiCost: 15),
+                SkillTemplate(id: "nm_heal", name: "Trị thương", subtitle: "Hồi phục HP & KI", imageName: "skill_nm_heal", kiCost: 20),
+                SkillTemplate(id: "nm_demon", name: "Đấm Demon", subtitle: "Đòn đánh ma tộc", imageName: "skill_nm_demon", kiCost: 0),
+                SkillTemplate(id: "nm_meditate", name: "Tụ khí", subtitle: "Hồi KI cực nhanh", imageName: "skill_nm_meditate", kiCost: 0)
             ]
         case .saiyan:
             return [
-                SkillTemplate(id: "xd_antomic", name: "Antomic", subtitle: "Sóng hủy diệt tím", symbol: "rays", kiCost: 18, colorHex: "A855F7"),
-                SkillTemplate(id: "xd_galick", name: "Đấm Galick", subtitle: "Sát thương chí mạng cao", symbol: "burst.fill", kiCost: 0, colorHex: "F97316"),
-                SkillTemplate(id: "xd_rage", name: "Tái tạo NL", subtitle: "Tự hồi phục chiến đấu", symbol: "bolt.heart.fill", kiCost: 20, colorHex: "EF4444"),
-                SkillTemplate(id: "xd_fly", name: "Khinh công", subtitle: "Lao nhanh áp sát", symbol: "wind", kiCost: 5, colorHex: "FB923C")
+                SkillTemplate(id: "xd_antomic", name: "Antomic", subtitle: "Sóng hủy diệt tím", imageName: "skill_xd_antomic", kiCost: 18),
+                SkillTemplate(id: "xd_galick", name: "Đấm Galick", subtitle: "Sát thương chí mạng cao", imageName: "skill_xd_galick", kiCost: 0),
+                SkillTemplate(id: "xd_rage", name: "Tái tạo NL", subtitle: "Tự hồi phục chiến đấu", imageName: "skill_xd_rage", kiCost: 20),
+                SkillTemplate(id: "xd_fly", name: "Khinh công", subtitle: "Lao nhanh áp sát", imageName: "skill_xd_fly", kiCost: 5)
             ]
         }
     }
 
-    /// Chuẩn ID Item & Part gốc NRO
     static func starterInventory(for planet: PlanetType) -> [NROItem] {
         switch planet {
         case .earth:
@@ -77,7 +76,7 @@ enum StarterDatabase {
     static func npcGreeting(for planet: PlanetType, playerName: String, questStep: Int) -> String {
         switch questStep {
         case 0:
-            return "Chào mừng \(playerName) đến với Ngọc Rồng! Ta là \(planet.npcName). Con hãy nhận ít Đậu thần và kiểm tra Rương đồ trước khi ra \(planet.starterVillageName) nhé."
+            return "Chào mừng \(playerName) đến với Ngọc Rồng! Ta là \(planet.npcName). Con hãy nhận Đậu thần và kiểm tra Rương đồ trước khi ra \(planet.starterVillageName) nhé."
         case 1:
             return "Tốt lắm \(playerName)! Con đã nhận Đậu thần rồi. Hãy mở Rương đồ góc phải để lấy Rada cấp 1 và tập bấm Đấm / Chưởng cho quen tay nhé."
         default:

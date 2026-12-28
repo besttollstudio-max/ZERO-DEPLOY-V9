@@ -47,19 +47,35 @@ enum PlanetType: Int, CaseIterable, Codable, Identifiable {
         }
     }
 
+    var npcImageName: String {
+        switch self {
+        case .earth: return "npc_gohan"
+        case .namek: return "npc_moori"
+        case .saiyan: return "npc_paragus"
+        }
+    }
+
     var badgeColor: Color {
         switch self {
-        case .earth: return Color(red: 0.16, green: 0.56, blue: 0.94)
-        case .namek: return Color(red: 0.22, green: 0.74, blue: 0.28)
-        case .saiyan: return Color(red: 0.84, green: 0.22, blue: 0.24)
+        case .earth: return Color(red: 0.14, green: 0.56, blue: 0.94)
+        case .namek: return Color(red: 0.20, green: 0.74, blue: 0.28)
+        case .saiyan: return Color(red: 0.84, green: 0.20, blue: 0.22)
         }
     }
 
     var auraColor: Color {
         switch self {
-        case .earth: return Color(red: 0.26, green: 0.72, blue: 1.0)
-        case .namek: return Color(red: 0.30, green: 0.90, blue: 0.42)
-        case .saiyan: return Color(red: 0.78, green: 0.32, blue: 0.96)
+        case .earth: return Color(red: 0.26, green: 0.76, blue: 1.0)
+        case .namek: return Color(red: 0.30, green: 0.92, blue: 0.44)
+        case .saiyan: return Color(red: 0.80, green: 0.34, blue: 0.98)
+        }
+    }
+
+    var houseTint: Color {
+        switch self {
+        case .earth: return .clear
+        case .namek: return Color(red: 0.08, green: 0.42, blue: 0.28).opacity(0.22)
+        case .saiyan: return Color(red: 0.26, green: 0.10, blue: 0.28).opacity(0.24)
         }
     }
 
@@ -73,9 +89,9 @@ enum PlanetType: Int, CaseIterable, Codable, Identifiable {
 
     var starterOutfitDescription: String {
         switch self {
-        case .earth: return "Áo vải 3 lỗ, Quần vải đen"
-        case .namek: return "Áo sợi len, Quần sợi len"
-        case .saiyan: return "Áo vải thô, Quần vải thô"
+        case .earth: return "Áo vải 3 lỗ · Quần vải đen"
+        case .namek: return "Áo sợi len · Quần sợi len"
+        case .saiyan: return "Áo vải thô · Quần vải thô"
         }
     }
 
@@ -150,25 +166,14 @@ enum HairStyleID: String, CaseIterable, Codable, Identifiable {
         }
     }
 
+    var fullBodyImageName: String { "char_\(rawValue)" }
+    var headImageName: String { "head_\(rawValue)" }
+
     var planet: PlanetType {
         switch self {
         case .gohan, .krillin, .yamcha: return .earth
         case .octieu, .piccolo, .kami: return .namek
         case .cadic, .radic, .kakalot: return .saiyan
-        }
-    }
-
-    var nroHeadPartID: Int {
-        switch self {
-        case .gohan: return 0
-        case .krillin: return 1
-        case .yamcha: return 2
-        case .octieu: return 3
-        case .piccolo: return 4
-        case .kami: return 5
-        case .cadic: return 6
-        case .radic: return 7
-        case .kakalot: return 8
         }
     }
 
@@ -181,9 +186,8 @@ struct SkillTemplate: Identifiable, Codable, Equatable {
     let id: String
     let name: String
     let subtitle: String
-    let symbol: String
+    let imageName: String
     let kiCost: Int
-    let colorHex: String
 }
 
 struct NROItem: Identifiable, Codable, Equatable {
@@ -227,15 +231,13 @@ final class GameStore: ObservableObject {
     @Published var character: PlayerCharacter?
     @Published var systemLogs: [String] = []
 
-    private let saveKey = "nro_chibi_saved_character_v1"
+    private let saveKey = "nro_chibi_saved_character_v1_1"
 
     init() {
         loadSavedCharacter()
     }
 
     func createCharacter(name: String, planet: PlanetType, hair: HairStyleID) {
-        let starterItems = StarterDatabase.starterInventory(for: planet)
-        let chestItems = StarterDatabase.starterChest(for: planet)
         let newChar = PlayerCharacter(
             name: name,
             planet: planet,
@@ -249,13 +251,13 @@ final class GameStore: ObservableObject {
             gold: 500,
             gems: 20,
             questStep: 0,
-            inventory: starterItems,
-            chestItems: chestItems
+            inventory: StarterDatabase.starterInventory(for: planet),
+            chestItems: StarterDatabase.starterChest(for: planet)
         )
         character = newChar
         systemLogs = [
             "[Hệ thống]: Chào mừng \(name) vào thế giới Ngọc Rồng!",
-            "[Nhiệm vụ]: Hãy đến nói chuyện với \(planet.npcName) để nhận hướng dẫn."
+            "[Nhiệm vụ]: Hãy nói chuyện với \(planet.npcName) để nhận hướng dẫn."
         ]
         saveCharacter()
     }
@@ -277,7 +279,7 @@ final class GameStore: ObservableObject {
             appendLog("[Đậu thần]: Đã ăn Đậu thần cấp 1, hồi đầy HP & KI!")
             saveCharacter()
         } else {
-            appendLog("[Hệ thống]: Bạn đã hết Đậu thần, hãy thu hoạch ở cây đậu hoặc gặp \(char.planet.npcName).")
+            appendLog("[Hệ thống]: Hết Đậu thần rồi! Hãy gặp \(char.planet.npcName) hoặc thu hoạch cây đậu.")
         }
     }
 
@@ -298,7 +300,7 @@ final class GameStore: ObservableObject {
             char.power += 1000
             char.potential += 1000
             character = char
-            appendLog("[Nhiệm vụ]: Đã kiểm tra hành trang và rương đồ! Sẵn sàng ra \(char.planet.starterVillageName).")
+            appendLog("[Nhiệm vụ]: Đã kiểm tra hành trang & rương đồ! Sẵn sàng ra \(char.planet.starterVillageName).")
             saveCharacter()
         }
     }
