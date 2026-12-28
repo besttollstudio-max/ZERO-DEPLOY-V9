@@ -1,6 +1,7 @@
 import Foundation
 
 enum StarterDatabase {
+    /// Thứ tự chuẩn cho cả 3 hành tinh: [0]=Chưởng, [1]=Đấm cơ bản, [2]=Hỗ trợ/Trị thương, [3]=Khinh công/Tụ khí
     static func skills(for planet: PlanetType) -> [SkillTemplate] {
         switch planet {
         case .earth:
@@ -13,9 +14,9 @@ enum StarterDatabase {
         case .namek:
             return [
                 SkillTemplate(id: "nm_masenko", name: "Masenko", subtitle: "Tia chưởng xanh lục", imageName: "skill_nm_masenko", kiCost: 15),
-                SkillTemplate(id: "nm_heal", name: "Trị thương", subtitle: "Hồi phục HP & KI", imageName: "skill_nm_heal", kiCost: 20),
                 SkillTemplate(id: "nm_demon", name: "Đấm Demon", subtitle: "Đòn đánh ma tộc", imageName: "skill_nm_demon", kiCost: 0),
-                SkillTemplate(id: "nm_meditate", name: "Tụ khí", subtitle: "Hồi KI cực nhanh", imageName: "skill_nm_meditate", kiCost: 0)
+                SkillTemplate(id: "nm_heal", name: "Trị thương", subtitle: "Hồi phục HP & KI", imageName: "skill_nm_heal", kiCost: 20),
+                SkillTemplate(id: "nm_meditate", name: "Khinh công", subtitle: "Bay & tụ khí cực nhanh", imageName: "skill_nm_meditate", kiCost: 5)
             ]
         case .saiyan:
             return [
@@ -73,14 +74,18 @@ enum StarterDatabase {
         }
     }
 
-    static func npcGreeting(for planet: PlanetType, playerName: String, questStep: Int) -> String {
+    static func npcGreeting(for planet: PlanetType, playerName: String, questStep: Int, punchCount: Int) -> String {
         switch questStep {
         case 0:
-            return "Chào mừng \(playerName) đến với Ngọc Rồng! Ta là \(planet.npcName). Con hãy nhận Đậu thần và kiểm tra Rương đồ trước khi ra \(planet.starterVillageName) nhé."
+            return "Chào mừng con, \(playerName)! Con đã thức tỉnh tại \(planet.starterVillageName). Hãy thử bấm [Đấm] 3 lần để tập đấm thường cắt gió và cảm nhận lực đánh nhé."
         case 1:
-            return "Tốt lắm \(playerName)! Con đã nhận Đậu thần rồi. Hãy mở Rương đồ góc phải để lấy Rada cấp 1 và tập bấm Đấm / Chưởng cho quen tay nhé."
+            if punchCount < 3 {
+                return "Con đã tập được \(punchCount)/3 đòn rồi! Hãy nhấn [Đấm] liên tiếp để xem chuỗi Đấm - Đá cắt gió rồi quay lại gặp ta."
+            } else {
+                return "Khá lắm \(playerName)! Đòn đánh có lực gió rất sắc! Bấm [Báo cáo nhiệm vụ] để nhận thưởng & mở khóa Khinh công nhé."
+            }
         default:
-            return "Con đã sẵn sàng rồi đó \(playerName)! Cứ tập luyện thêm trong nhà hoặc chuẩn bị ra \(planet.starterVillageName) diệt Mộc Nhân ở bản cập nhật tới nhé!"
+            return "Con đã nắm vững cơ bản rồi đó \(playerName)! Con có thể đổi hình thái Sơ sinh / Trưởng thành trong Menu hoặc mở Rương đồ lấy trang bị nhé."
         }
     }
 }

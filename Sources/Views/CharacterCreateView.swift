@@ -7,7 +7,6 @@ struct CharacterCreateView: View {
     @State private var selectedHair: HairStyleID = .gohan
     @State private var characterName: String = "gohan123"
     @State private var validationMessage: String? = nil
-    @State private var bobPhase: Bool = false
 
     private let panelDark = Color(red: 0.10, green: 0.12, blue: 0.15).opacity(0.84)
     private let goldBorder = Color(red: 0.90, green: 0.70, blue: 0.28)
@@ -18,25 +17,21 @@ struct CharacterCreateView: View {
             let h = geo.size.height
             let leftWidth = min(max(w * 0.27, 212), 260)
             let rightWidth = min(max(w * 0.285, 224), 278)
-            let avatarHeight = min(max(h * 0.30, 96), 124)
+            let avatarHeight = min(max(h * 0.29, 94), 120)
 
             ZStack {
-                // Nền Võ Đài 2D Anime HD full màn hình
                 BundleImage(name: "bg_arena", contentMode: .fill)
                     .frame(width: w, height: h)
                     .clipped()
                     .ignoresSafeArea()
 
                 HStack(alignment: .center, spacing: 10) {
-                    // Cột trái: Bảng CHỌN NHÂN VẬT (3 hành tinh × 3 kiểu đầu)
                     leftSelectionPanel(maxHeight: h - 18)
                         .frame(width: leftWidth)
 
-                    // Khu vực giữa: Nhân vật chibi cỡ nhỏ gọn đúng chuẩn đứng giữa sân Võ Đài
                     centerStage(avatarHeight: avatarHeight)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                    // Cột phải: THÔNG SỐ CƠ BẢN + KỸ NĂNG CƠ BẢN
                     rightStatsPanel(maxHeight: h - 42)
                         .frame(width: rightWidth)
                 }
@@ -45,14 +40,8 @@ struct CharacterCreateView: View {
             }
         }
         .ignoresSafeArea(.keyboard, edges: .bottom)
-        .onAppear {
-            withAnimation(.easeInOut(duration: 0.95).repeatForever(autoreverses: true)) {
-                bobPhase = true
-            }
-        }
     }
 
-    // MARK: - Left Panel
     private func leftSelectionPanel(maxHeight: CGFloat) -> some View {
         VStack(spacing: 6) {
             Text("CHỌN NHÂN VẬT")
@@ -146,29 +135,29 @@ struct CharacterCreateView: View {
         }
     }
 
-    // MARK: - Center Stage
     private func centerStage(avatarHeight: CGFloat) -> some View {
         VStack(spacing: 7) {
             Spacer()
 
-            // Nhân vật chibi nhỏ gọn đúng chuẩn đứng giữa sân đá + mũi tên đổi tóc
-            HStack(alignment: .center, spacing: 18) {
-                arrowButton(direction: -1)
+            TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { tl in
+                HStack(alignment: .center, spacing: 18) {
+                    arrowButton(direction: -1)
 
-                ChibiAvatarView(
-                    planet: selectedPlanet,
-                    hair: selectedHair,
-                    height: avatarHeight,
-                    facingRight: true,
-                    action: .idle,
-                    bobOffset: bobPhase ? -2.5 : 0
-                )
+                    AnimatedChibiSpriteView(
+                        planet: selectedPlanet,
+                        hair: selectedHair,
+                        height: avatarHeight,
+                        facingRight: true,
+                        state: .idle,
+                        animTime: tl.date.timeIntervalSinceReferenceDate,
+                        altitude: 0
+                    )
 
-                arrowButton(direction: 1)
+                    arrowButton(direction: 1)
+                }
             }
             .padding(.bottom, 2)
 
-            // Nhãn trang bị sơ sinh chuẩn NRO
             Text(selectedPlanet.starterOutfitDescription)
                 .font(.system(size: 9.8, weight: .bold))
                 .foregroundColor(Color(red: 1.0, green: 0.95, blue: 0.78))
@@ -180,7 +169,6 @@ struct CharacterCreateView: View {
                         .overlay(Capsule().stroke(goldBorder.opacity(0.65), lineWidth: 1))
                 )
 
-            // Ô nhập tên nhân vật
             VStack(spacing: 3) {
                 TextField("Nhập tên nhân vật...", text: $characterName)
                     .font(.system(size: 14, weight: .bold))
@@ -209,7 +197,6 @@ struct CharacterCreateView: View {
                 }
             }
 
-            // Nút TẠO NHÂN VẬT
             Button {
                 submitCharacterCreation()
             } label: {
@@ -227,10 +214,7 @@ struct CharacterCreateView: View {
                                     endPoint: .bottom
                                 )
                             )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 9)
-                                    .stroke(Color(red: 1.0, green: 0.93, blue: 0.65), lineWidth: 2)
-                            )
+                            .overlay(RoundedRectangle(cornerRadius: 9).stroke(Color(red: 1.0, green: 0.93, blue: 0.65), lineWidth: 2))
                     )
                     .shadow(color: .black.opacity(0.4), radius: 4, y: 2)
             }
@@ -263,7 +247,6 @@ struct CharacterCreateView: View {
         .buttonStyle(.plain)
     }
 
-    // MARK: - Right Panel
     private func rightStatsPanel(maxHeight: CGFloat) -> some View {
         let stats = selectedPlanet.statRatings
         let skills = StarterDatabase.skills(for: selectedPlanet)
@@ -355,7 +338,6 @@ struct CharacterCreateView: View {
         }
     }
 
-    // MARK: - Actions
     private func selectCharacter(planet: PlanetType, hair: HairStyleID) {
         let oldPlaceholder = selectedPlanet.defaultPlaceholderName
         selectedPlanet = planet

@@ -1,4 +1,4 @@
-name: Build NRO Chibi HD IPA
+name: Build NRO Chibi v1.2 IPA
 
 on:
   push:
@@ -51,24 +51,24 @@ jobs:
             DEBUG_INFORMATION_FORMAT=dwarf \
             build | tee build.log
 
-      - name: Package NROChibi-v1.1-HD.ipa
+      - name: Package NROChibi-v1.2-Anim.ipa
         run: |
           APP_PATH="build/Build/Products/Release-iphoneos/NROChibi.app"
           if [ ! -d "$APP_PATH" ]; then
             echo "ERROR: App bundle not found at $APP_PATH"
             exit 1
           fi
-          rm -rf Payload NROChibi-v1.1-HD.ipa
+          rm -rf Payload NROChibi-v1.2-Anim.ipa
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/
-          zip -qry NROChibi-v1.1-HD.ipa Payload
-          ls -lh NROChibi-v1.1-HD.ipa
+          zip -qry NROChibi-v1.2-Anim.ipa Payload
+          ls -lh NROChibi-v1.2-Anim.ipa
 
       - name: Upload NROChibi IPA Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: NROChibi_v1_1_HD_IPA
-          path: NROChibi-v1.1-HD.ipa
+          name: NROChibi_v1_2_Anim_IPA
+          path: NROChibi-v1.2-Anim.ipa
           retention-days: 30
 
       - name: Upload Build Log on Failure

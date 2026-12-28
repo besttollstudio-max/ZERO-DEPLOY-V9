@@ -1,5 +1,36 @@
 import SwiftUI
 
+enum GrowthStage: String, CaseIterable, Codable, Identifiable {
+    case newborn = "newborn"
+    case mature = "mature"
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .newborn: return "Sơ sinh (Tân thủ)"
+        case .mature: return "Trưởng thành"
+        }
+    }
+
+    /// Tỷ lệ chiều cao chuẩn so với NPC Ông Gohan / Moori / Paragus
+    var heightRatioToNPC: CGFloat {
+        switch self {
+        case .newborn: return 0.64
+        case .mature: return 1.02
+        }
+    }
+}
+
+enum ControlMode: String, CaseIterable, Codable {
+    case dpad
+    case joystick
+
+    var displayName: String {
+        self == .dpad ? "Phím mũi tên (D-Pad)" : "Cần gạt ảo (Joystick)"
+    }
+}
+
 enum PlanetType: Int, CaseIterable, Codable, Identifiable {
     case earth = 0
     case namek = 1
@@ -65,17 +96,17 @@ enum PlanetType: Int, CaseIterable, Codable, Identifiable {
 
     var auraColor: Color {
         switch self {
-        case .earth: return Color(red: 0.26, green: 0.76, blue: 1.0)
-        case .namek: return Color(red: 0.30, green: 0.92, blue: 0.44)
-        case .saiyan: return Color(red: 0.80, green: 0.34, blue: 0.98)
+        case .earth: return Color(red: 0.30, green: 0.82, blue: 1.0)
+        case .namek: return Color(red: 0.34, green: 0.94, blue: 0.52)
+        case .saiyan: return Color(red: 0.82, green: 0.38, blue: 1.0)
         }
     }
 
     var houseTint: Color {
         switch self {
         case .earth: return .clear
-        case .namek: return Color(red: 0.08, green: 0.42, blue: 0.28).opacity(0.22)
-        case .saiyan: return Color(red: 0.26, green: 0.10, blue: 0.28).opacity(0.24)
+        case .namek: return Color(red: 0.06, green: 0.36, blue: 0.20).opacity(0.14)
+        case .saiyan: return Color(red: 0.24, green: 0.08, blue: 0.22).opacity(0.16)
         }
     }
 
@@ -166,7 +197,7 @@ enum HairStyleID: String, CaseIterable, Codable, Identifiable {
         }
     }
 
-    var fullBodyImageName: String { "char_\(rawValue)" }
+    var animSheetName: String { "anim_\(rawValue)" }
     var headImageName: String { "head_\(rawValue)" }
 
     var planet: PlanetType {
@@ -205,6 +236,9 @@ struct PlayerCharacter: Codable, Equatable {
     var name: String
     var planet: PlanetType
     var hair: HairStyleID
+    var growthStage: GrowthStage
+    var unlockedAdvancedSkills: Bool
+    var punchPracticeCount: Int
     var hp: Int
     var maxHP: Int
     var ki: Int
@@ -218,20 +252,21 @@ struct PlayerCharacter: Codable, Equatable {
     var chestItems: [NROItem]
 }
 
-enum ChibiActionState: Equatable {
+enum ChibiAnimState: Equatable {
     case idle
-    case walk
-    case fly
+    case run
     case punch
-    case blast
+    case kick
+    case fly
 }
 
 @MainActor
 final class GameStore: ObservableObject {
     @Published var character: PlayerCharacter?
     @Published var systemLogs: [String] = []
+    @Published var controlMode: ControlMode = .dpad
 
-    private let saveKey = "nro_chibi_saved_character_v1_1"
+    private let saveKey = "nro_chibi_saved_character_v1_2"
 
     init() {
         loadSavedCharacter()
@@ -242,6 +277,9 @@ final class GameStore: ObservableObject {
             name: name,
             planet: planet,
             hair: hair,
+            growthStage: .newborn,
+            unlockedAdvancedSkills: false,
+            punchPracticeCount: 0,
             hp: planet.baseHP,
             maxHP: planet.baseHP,
             ki: planet.baseKI,
@@ -256,8 +294,8 @@ final class GameStore: ObservableObject {
         )
         character = newChar
         systemLogs = [
-            "[Hệ thống]: Chào mừng \(name) vào thế giới Ngọc Rồng!",
-            "[Nhiệm vụ]: Hãy nói chuyện với \(planet.npcName) để nhận hướng dẫn."
+            "[Hệ thống]: Tạo nhân vật thành công! Chào mừng \(name) bước vào \(planet.starterHouseName).",
+            "[Mẹo]: Nhấn phím [ĐẤM] để tung chuỗi Đấm / Đá cắt gió!"
         ]
         saveCharacter()
     }
@@ -267,6 +305,67 @@ final class GameStore: ObservableObject {
         if systemLogs.count > 20 {
             systemLogs.removeFirst(systemLogs.count - 20)
         }
+    }
+
+    func recordBasicAttack(isKick: Bool) {
+        guard var char = character else { return }
+        let moveName = isKick ? "đá cắt gió" : "đấm thường"
+        if char.questStep == 0 || (char.questStep == 1 && char.punchPracticeCount < 3) {
+            if char.questStep == 0 {
+                char.questStep = 1
+            }
+            char.punchPracticeCount = min(3, char.punchPracticeCount + 1)
+            char.power += 150
+            char.potential += 150
+            character = char
+            if char.punchPracticeCount >= 3 {
+                appendLog("[Nhiệm vụ]: Hoàn thành Tập đấm thường (3/3)! Hãy gặp \(char.planet.npcName) nhận thưởng.")
+            } else {
+                appendLog("[Tập luyện]: Tung đòn \(moveName) (\(char.punchPracticeCount)/3) • +150 SM.")
+            }
+            saveCharacter()
+        } else {
+            appendLog("[Chiến đấu]: \(char.name) tung đòn \(moveName) (Sức đánh \(char.planet.baseDamage))!")
+        }
+    }
+
+    func advanceStarterQuest() {
+        guard var char = character else { return }
+        if char.questStep == 0 {
+            char.questStep = 1
+            character = char
+            appendLog("[Nhiệm vụ]: Hãy bấm nút [Đấm] 3 lần để tập đấm thường cắt gió!")
+            saveCharacter()
+        } else if char.questStep == 1 && char.punchPracticeCount >= 3 {
+            char.questStep = 2
+            char.power += 1500
+            char.potential += 1500
+            char.unlockedAdvancedSkills = true
+            if let idx = char.inventory.firstIndex(where: { $0.id == 13 }) {
+                char.inventory[idx].quantity += 5
+            }
+            character = char
+            appendLog("[Nhiệm vụ]: Xuất sắc! +1.500 SM, +5 Đậu thần & mở khóa Khinh công + Kỹ năng hành tinh!")
+            saveCharacter()
+        } else if char.questStep == 1 {
+            appendLog("[Nhiệm vụ]: Con mới tập \(char.punchPracticeCount)/3 lần — hãy bấm [Đấm] thêm nhé!")
+        }
+    }
+
+    func setGrowthStage(_ stage: GrowthStage) {
+        guard var char = character else { return }
+        char.growthStage = stage
+        character = char
+        appendLog("[Hình thái]: Đã chuyển sang hình thái \(stage.displayName).")
+        saveCharacter()
+    }
+
+    func toggleAdvancedSkillsDemo() {
+        guard var char = character else { return }
+        char.unlockedAdvancedSkills.toggle()
+        character = char
+        appendLog(char.unlockedAdvancedSkills ? "[Kỹ năng]: Đã mở khóa toàn bộ kỹ năng cơ bản!" : "[Kỹ năng]: Đã đưa về chế độ Sơ sinh (chỉ Đấm thường).")
+        saveCharacter()
     }
 
     func useSenzuBean() {
@@ -279,29 +378,7 @@ final class GameStore: ObservableObject {
             appendLog("[Đậu thần]: Đã ăn Đậu thần cấp 1, hồi đầy HP & KI!")
             saveCharacter()
         } else {
-            appendLog("[Hệ thống]: Hết Đậu thần rồi! Hãy gặp \(char.planet.npcName) hoặc thu hoạch cây đậu.")
-        }
-    }
-
-    func advanceStarterQuest() {
-        guard var char = character else { return }
-        if char.questStep == 0 {
-            char.questStep = 1
-            char.power += 500
-            char.potential += 500
-            if let idx = char.inventory.firstIndex(where: { $0.id == 13 }) {
-                char.inventory[idx].quantity += 5
-            }
-            character = char
-            appendLog("[Nhiệm vụ]: Hoàn thành chào hỏi \(char.planet.npcName)! +500 SM, +500 TN, +5 Đậu thần.")
-            saveCharacter()
-        } else if char.questStep == 1 {
-            char.questStep = 2
-            char.power += 1000
-            char.potential += 1000
-            character = char
-            appendLog("[Nhiệm vụ]: Đã kiểm tra hành trang & rương đồ! Sẵn sàng ra \(char.planet.starterVillageName).")
-            saveCharacter()
+            appendLog("[Hệ thống]: Hết Đậu thần rồi! Hãy gặp \(char.planet.npcName).")
         }
     }
 
