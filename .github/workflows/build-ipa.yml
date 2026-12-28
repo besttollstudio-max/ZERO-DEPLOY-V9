@@ -11,41 +11,61 @@ concurrency:
 
 jobs:
   build-ipa:
-    runs-on: macos-26
+    runs-on: macos-15
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Install XcodeGen
-        run: command -v xcodegen >/dev/null 2>&1 || HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install xcodegen
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
 
       - name: Generate Xcode Project
         run: xcodegen generate
 
-      - name: Build Unsigned ARM64 App
+      - name: Build Release App (Unsigned)
         run: |
+          set -o pipefail
           xcodebuild \
-            -project MobiArmy3.xcodeproj \
-            -scheme MobiArmy3 \
+            -project NROChibi.xcodeproj \
+            -scheme NROChibi \
             -configuration Release \
             -sdk iphoneos \
-            -arch arm64 \
-            -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
+            -derivedDataPath build/DerivedData \
             CODE_SIGN_IDENTITY="" \
-            DEVELOPMENT_TEAM="" \
-            clean build
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            build | tee build.log
 
-      - name: Package Unsigned IPA
+      - name: Package IPA
         run: |
-          mkdir -p Payload
-          cp -r build/Build/Products/Release-iphoneos/MobiArmy3.app Payload/MobiArmy3.app
-          zip -r -y MobiArmy3.ipa Payload
-          ls -lh MobiArmy3.ipa
+          APP_PATH="build/DerivedData/Build/Products/Release-iphoneos/NROChibi.app"
+          if [ ! -d "$APP_PATH" ]; then
+            echo "ERROR: App bundle not found at $APP_PATH"
+            exit 1
+          fi
+          rm -rf build/Payload NROChibi-v1.0-unsigned.ipa
+          mkdir -p build/Payload
+          cp -R "$APP_PATH" build/Payload/
+          cd build
+          zip -qry ../NROChibi-v1.0-unsigned.ipa Payload
+          cd ..
+          ls -lh NROChibi-v1.0-unsigned.ipa
 
-      - name: Upload IPA Artifact
+      - name: Upload Unsigned IPA Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MobiArmy3-IPA
-          path: MobiArmy3.ipa
+          name: NROChibi-v1.0-unsigned-ipa
+          path: NROChibi-v1.0-unsigned.ipa
+          retention-days: 30
+
+      - name: Upload Build Log on Failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-error-log
+          path: build.log
+          retention-days: 7
